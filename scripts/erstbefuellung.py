@@ -188,7 +188,7 @@ def main():
         e['naechte'] += 1 if e.get('letzte_nacht') != heute else 0
         e['letzte_nacht'] = heute
         stop = False
-        for schritt, args in (('crawl', ['crawl.py', '--mandanten', md, '--warten', '30', '--ende', NOTBREMSE, '--nachgeben', '--frisch', '12']),
+        for schritt, args in (('crawl', ['crawl.py', '--mandanten', md, '--warten', '30', '--ende', NOTBREMSE, '--nachgeben', '--frisch', '12', '--druck-voll']),
                               ('venues', ['venues.py', '--ende', NOTBREMSE, '--nachgeben'])):
             log(f'{md} {e["name"]}: {args[0]}')
             while True:

@@ -8,7 +8,7 @@ Lauf, Erstbefüllung und Handaufrufe). Ist sie belegt, wird bis --warten Minuten
 --ende HH:MM: Zeitgrenze; danach keine neuen Abrufe, Stand wird gesichert, Code 3 (nächster Lauf macht weiter).
 
 Ablauf: 1. Menü (wöchentlich) -> Staffeln, 2. Spielplan je Staffel (ajax.fixturelist, ab heute bis Saisonende),
-3. Druckansicht für Staffeln mit Spiel in den nächsten 8 Tagen -> Spielstätten,
+3. Druckansicht -> Spielstätten: Do/Fr (oder --druck-voll) Staffeln mit Spiel in den nächsten 8 Tagen, sonst nur bis übermorgen,
 4. Vereinsspielplan (ab heute 6 Wochen, mit Spielstätten und Platzart) für Vereine, deren Heimspiele noch keinen
    echten Ort haben (neu: 42 Tage, danach nur noch Lücken in den nächsten 14 Tagen), 5. Rest schätzen.
 
@@ -35,6 +35,8 @@ SOON = 42       # Tage: nächstes Spiel binnen 6 Wochen -> bei jedem Lauf
 LATER_MAX_AGE = 14 * 86400
 DONE_MAX_AGE = 30 * 86400
 DRUCK_TAGE = 8
+DRUCK_TAGE_SONST = 2              # übrige Wochentage: nur Staffeln mit Spiel bis übermorgen
+DRUCK_VOLL_WOCHENTAGE = (3, 4)    # Do, Fr: volle Druckansicht (8 Tage)
 VEREIN_TAGE = 42        # Zeitraum des Vereinsspielplans ab heute
 VEREIN_NEU_TAGE = 42    # noch nie geholter Verein: Lücken in diesem Zeitraum
 VEREIN_LUECKE_TAGE = 14 # schon geholter Verein: nur Lücken in diesem Zeitraum
@@ -438,9 +440,12 @@ def spielplaene(c, f, fonts, mandanten, saison, run, limit):
             log.info('  %d/%d Spielpläne (%d Abrufe)', k, len(todo), f.n)
     c.execute('UPDATE laeufe SET staffeln_geholt=? WHERE id=?', (geholt, run))
 
-def druck(c, f, mandanten, run):
+def druck(c, f, mandanten, run, voll=False):
+    # Donnerstag/Freitag (und mit --druck-voll) alle Staffeln mit Spiel in den nächsten 8 Tagen, sonst nur die mit Spiel in den
+    # nächsten 2 Tagen (Felix, 01.12.2026; Auswertung: Druckansicht bringt nur bei 4,9 % der Spiele Neues)
     today = date.today()
-    bis = (today + timedelta(days=DRUCK_TAGE)).isoformat()
+    tage = DRUCK_TAGE if voll or today.weekday() in DRUCK_VOLL_WOCHENTAGE else DRUCK_TAGE_SONST
+    bis = (today + timedelta(days=tage)).isoformat()
     q = ','.join('?' * len(mandanten))
     sids = [r[0] for r in c.execute(f'''SELECT DISTINCT s.staffel_id, s.zuletzt_druck FROM staffeln s JOIN spiele p ON p.staffel_id=s.staffel_id
               WHERE s.im_menue=1 AND s.mandant IN ({q}) AND p.datum BETWEEN ? AND ? AND p.status='normal' ''',
@@ -637,6 +642,7 @@ def main():
     ap.add_argument('--saison-anteil', type=int, default=0,
                     help='Vereinsspielpläne bis Saisonende je Lauf höchstens 1/N der Vereine (täglicher Lauf: 6)')
     ap.add_argument('--frisch', type=float, default=0, help='Stunden: jüngere Spielpläne/Druckansichten nicht neu holen')
+    ap.add_argument('--druck-voll', action='store_true', help='Druckansicht für alle Staffeln mit Spiel in 8 Tagen, egal welcher Wochentag')
     a = ap.parse_args()
     global FRISCH
     FRISCH = a.frisch * 3600
@@ -664,7 +670,7 @@ def main():
         if not a.nur_vereine:
             menu(c, f, mandanten, saison, a.menu_erzwingen)
             spielplaene(c, f, fonts, mandanten, saison, run, a.limit)
-            druck(c, f, mandanten, run)
+            druck(c, f, mandanten, run, a.druck_voll)
         vereine(c, f, mandanten, run, f'20{saison[2:]}-06-30', a.saison_anteil)
         schaetzen(c)
         # Font-Keys wechseln mit jeder Seite: alte Tabellen nicht ewig aufheben

@@ -13,7 +13,7 @@ Ausgabe: ~/klobasa-de-data/logs/sponsoren_verdacht.txt (bei jedem Lauf neu) und 
 import gzip, json, os, re, sqlite3, sys, urllib.request
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from preprocess import liga_name  # noqa: E402
+from preprocess import liga_name, SPONSOR_KURZ  # noqa: E402
 from fczcrypt import decrypt  # noqa: E402
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')
@@ -52,8 +52,7 @@ FIRMA = re.compile(r'(?i)s\.r\.o\.|a\.s\.|gmbh|\bag\b|\bkg\b|\.cz\b|\.de\b|\.com
 
 # DE: Kreiskürzel (2–4 Großbuchstaben, auch kombiniert mit „/“ wie CHA/SAD, HO/TIR/WUN) gelten als erlaubt (Felix, 01.12.2026).
 # Ausnahme: bekannte Sponsoren in Kürzelform bleiben verdächtig.
-KUERZEL_DE = re.compile(r'^[A-ZÄÖÜ]{2,4}(?:/[A-ZÄÖÜ]{2,4})*$')
-SPONSOR_KURZ = {'AOK'}
+KUERZEL_DE = re.compile(r'^[A-ZÄÖÜ]{2,4}(?:/[A-ZÄÖÜ]{2,4})*$')   # SPONSOR_KURZ aus preprocess.py
 
 def verdacht(name, de=False):
     gr = []

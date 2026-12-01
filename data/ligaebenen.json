@@ -4747,9 +4747,9 @@
    "art": "Frauen",
    "gebiet": "Bayern",
    "spielklasse": "Landesliga",
-   "stufe": 4,
-   "geprueft": false,
-   "grund": "Kette (Verband, Platz 1 im Gebiet)"
+   "stufe": 5,
+   "geprueft": true,
+   "grund": "Felix 01.12.2026 (Bayernliga über Landesliga)"
   },
   {
    "mandant": "31",
@@ -4757,9 +4757,9 @@
    "art": "Frauen",
    "gebiet": "Bayern",
    "spielklasse": "Bayernliga",
-   "stufe": 5,
-   "geprueft": false,
-   "grund": "Kette (Verband, Platz 2 im Gebiet)"
+   "stufe": 4,
+   "geprueft": true,
+   "grund": "Felix 01.12.2026 (Bayernliga über Landesliga)"
   },
   {
    "mandant": "31",
@@ -4768,8 +4768,8 @@
    "gebiet": "Bezirk Mittelfranken",
    "spielklasse": "Bezirksoberliga",
    "stufe": 6,
-   "geprueft": false,
-   "grund": "Kette (Bezirk, Platz 1 im Gebiet)"
+   "geprueft": true,
+   "grund": "Felix 01.12.2026 (Bayernliga über Landesliga)"
   },
   {
    "mandant": "31",
@@ -4778,8 +4778,8 @@
    "gebiet": "Bezirk Mittelfranken",
    "spielklasse": "Bezirksliga",
    "stufe": 7,
-   "geprueft": false,
-   "grund": "Kette (Bezirk, Platz 2 im Gebiet)"
+   "geprueft": true,
+   "grund": "Felix 01.12.2026 (Bayernliga über Landesliga)"
   },
   {
    "mandant": "31",
@@ -4788,8 +4788,8 @@
    "gebiet": "Bezirk Niederbayern",
    "spielklasse": "Bezirksoberliga",
    "stufe": 6,
-   "geprueft": false,
-   "grund": "Kette (Bezirk, Platz 1 im Gebiet)"
+   "geprueft": true,
+   "grund": "Felix 01.12.2026 (Bayernliga über Landesliga)"
   },
   {
    "mandant": "31",
@@ -4798,8 +4798,8 @@
    "gebiet": "Bezirk Niederbayern",
    "spielklasse": "Bezirksliga",
    "stufe": 7,
-   "geprueft": false,
-   "grund": "Kette (Bezirk, Platz 2 im Gebiet)"
+   "geprueft": true,
+   "grund": "Felix 01.12.2026 (Bayernliga über Landesliga)"
   },
   {
    "mandant": "31",
@@ -4808,8 +4808,8 @@
    "gebiet": "Bezirk Oberbayern",
    "spielklasse": "Bezirksoberliga",
    "stufe": 6,
-   "geprueft": false,
-   "grund": "Kette (Bezirk, Platz 1 im Gebiet)"
+   "geprueft": true,
+   "grund": "Felix 01.12.2026 (Bayernliga über Landesliga)"
   },
   {
    "mandant": "31",
@@ -4818,8 +4818,8 @@
    "gebiet": "Bezirk Oberbayern",
    "spielklasse": "Bezirksliga",
    "stufe": 7,
-   "geprueft": false,
-   "grund": "Kette (Bezirk, Platz 2 im Gebiet)"
+   "geprueft": true,
+   "grund": "Felix 01.12.2026 (Bayernliga über Landesliga)"
   },
   {
    "mandant": "31",
@@ -4828,8 +4828,8 @@
    "gebiet": "Bezirk Oberfranken",
    "spielklasse": "Bezirksoberliga",
    "stufe": 6,
-   "geprueft": false,
-   "grund": "Kette (Bezirk, Platz 1 im Gebiet)"
+   "geprueft": true,
+   "grund": "Felix 01.12.2026 (Bayernliga über Landesliga)"
   },
   {
    "mandant": "31",
@@ -4838,8 +4838,8 @@
    "gebiet": "Bezirk Oberfranken",
    "spielklasse": "Bezirksliga",
    "stufe": 7,
-   "geprueft": false,
-   "grund": "Kette (Bezirk, Platz 2 im Gebiet)"
+   "geprueft": true,
+   "grund": "Felix 01.12.2026 (Bayernliga über Landesliga)"
   },
   {
    "mandant": "31",
@@ -4848,8 +4848,8 @@
    "gebiet": "Bezirk Oberpfalz",
    "spielklasse": "Bezirksoberliga",
    "stufe": 6,
-   "geprueft": false,
-   "grund": "Kette (Bezirk, Platz 1 im Gebiet)"
+   "geprueft": true,
+   "grund": "Felix 01.12.2026 (Bayernliga über Landesliga)"
   },
   {
    "mandant": "31",
@@ -4858,8 +4858,8 @@
    "gebiet": "Bezirk Oberpfalz",
    "spielklasse": "Bezirksliga",
    "stufe": 7,
-   "geprueft": false,
-   "grund": "Kette (Bezirk, Platz 2 im Gebiet)"
+   "geprueft": true,
+   "grund": "Felix 01.12.2026 (Bayernliga über Landesliga)"
   },
   {
    "mandant": "31",
@@ -4868,8 +4868,8 @@
    "gebiet": "Bezirk Schwaben",
    "spielklasse": "Bezirksoberliga",
    "stufe": 6,
-   "geprueft": false,
-   "grund": "Kette (Bezirk, Platz 1 im Gebiet)"
+   "geprueft": true,
+   "grund": "Felix 01.12.2026 (Bayernliga über Landesliga)"
   },
   {
    "mandant": "31",
@@ -4878,8 +4878,8 @@
    "gebiet": "Bezirk Schwaben",
    "spielklasse": "Bezirksliga",
    "stufe": 7,
-   "geprueft": false,
-   "grund": "Kette (Bezirk, Platz 2 im Gebiet)"
+   "geprueft": true,
+   "grund": "Felix 01.12.2026 (Bayernliga über Landesliga)"
   },
   {
    "mandant": "31",
@@ -4888,8 +4888,8 @@
    "gebiet": "Bezirk Unterfranken",
    "spielklasse": "Bezirksoberliga",
    "stufe": 6,
-   "geprueft": false,
-   "grund": "Kette (Bezirk, Platz 1 im Gebiet)"
+   "geprueft": true,
+   "grund": "Felix 01.12.2026 (Bayernliga über Landesliga)"
   },
   {
    "mandant": "31",
@@ -4898,8 +4898,8 @@
    "gebiet": "Bezirk Unterfranken",
    "spielklasse": "Bezirksliga",
    "stufe": 7,
-   "geprueft": false,
-   "grund": "Kette (Bezirk, Platz 2 im Gebiet)"
+   "geprueft": true,
+   "grund": "Felix 01.12.2026 (Bayernliga über Landesliga)"
   },
   {
    "mandant": "31",
@@ -4908,8 +4908,8 @@
    "gebiet": "Kreis Allgäu",
    "spielklasse": "Kreisliga",
    "stufe": 8,
-   "geprueft": false,
-   "grund": "Kette (Kreis, Platz 1 im Gebiet)"
+   "geprueft": true,
+   "grund": "Felix 01.12.2026 (Bayernliga über Landesliga)"
   },
   {
    "mandant": "31",
@@ -4918,8 +4918,8 @@
    "gebiet": "Kreis Amberg/Weiden",
    "spielklasse": "Kreisliga",
    "stufe": 8,
-   "geprueft": false,
-   "grund": "Kette (Kreis, Platz 1 im Gebiet)"
+   "geprueft": true,
+   "grund": "Felix 01.12.2026 (Bayernliga über Landesliga)"
   },
   {
    "mandant": "31",
@@ -4928,8 +4928,8 @@
    "gebiet": "Kreis Aschaffenburg",
    "spielklasse": "Kreisliga",
    "stufe": 8,
-   "geprueft": false,
-   "grund": "Kette (Kreis, Platz 1 im Gebiet)"
+   "geprueft": true,
+   "grund": "Felix 01.12.2026 (Bayernliga über Landesliga)"
   },
   {
    "mandant": "31",
@@ -4938,8 +4938,8 @@
    "gebiet": "Kreis Augsburg",
    "spielklasse": "Kreisliga",
    "stufe": 8,
-   "geprueft": false,
-   "grund": "Kette (Kreis, Platz 1 im Gebiet)"
+   "geprueft": true,
+   "grund": "Felix 01.12.2026 (Bayernliga über Landesliga)"
   },
   {
    "mandant": "31",
@@ -4948,8 +4948,8 @@
    "gebiet": "Kreis Bamberg/Bayreuth/Kulmb.",
    "spielklasse": "Kreisliga",
    "stufe": 8,
-   "geprueft": false,
-   "grund": "Kette (Kreis, Platz 1 im Gebiet)"
+   "geprueft": true,
+   "grund": "Felix 01.12.2026 (Bayernliga über Landesliga)"
   },
   {
    "mandant": "31",
@@ -4958,8 +4958,8 @@
    "gebiet": "Kreis Cham/Schwandorf",
    "spielklasse": "Kreisliga",
    "stufe": 8,
-   "geprueft": false,
-   "grund": "Kette (Kreis, Platz 1 im Gebiet)"
+   "geprueft": true,
+   "grund": "Felix 01.12.2026 (Bayernliga über Landesliga)"
   },
   {
    "mandant": "31",
@@ -4968,8 +4968,8 @@
    "gebiet": "Kreis Coburg/Kronach/Lichtenf.",
    "spielklasse": "Kreisliga",
    "stufe": 8,
-   "geprueft": false,
-   "grund": "Kette (Kreis, Platz 1 im Gebiet)"
+   "geprueft": true,
+   "grund": "Felix 01.12.2026 (Bayernliga über Landesliga)"
   },
   {
    "mandant": "31",
@@ -4978,8 +4978,8 @@
    "gebiet": "Kreis Donau",
    "spielklasse": "Kreisliga",
    "stufe": 8,
-   "geprueft": false,
-   "grund": "Kette (Kreis, Platz 1 im Gebiet)"
+   "geprueft": true,
+   "grund": "Felix 01.12.2026 (Bayernliga über Landesliga)"
   },
   {
    "mandant": "31",
@@ -4988,8 +4988,8 @@
    "gebiet": "Kreis Donau/Isar",
    "spielklasse": "Kreisliga",
    "stufe": 8,
-   "geprueft": false,
-   "grund": "Kette (Kreis, Platz 1 im Gebiet)"
+   "geprueft": true,
+   "grund": "Felix 01.12.2026 (Bayernliga über Landesliga)"
   },
   {
    "mandant": "31",
@@ -4998,8 +4998,8 @@
    "gebiet": "Kreis Donau/Isar",
    "spielklasse": "Kreisklasse",
    "stufe": 9,
-   "geprueft": false,
-   "grund": "Kette (Kreis, Platz 2 im Gebiet)"
+   "geprueft": true,
+   "grund": "Felix 01.12.2026 (Bayernliga über Landesliga)"
   },
   {
    "mandant": "31",
@@ -5008,8 +5008,8 @@
    "gebiet": "Kreis Erlangen/Pegnitzgrund",
    "spielklasse": "Kreisliga",
    "stufe": 8,
-   "geprueft": false,
-   "grund": "Kette (Kreis, Platz 1 im Gebiet)"
+   "geprueft": true,
+   "grund": "Felix 01.12.2026 (Bayernliga über Landesliga)"
   },
   {
    "mandant": "31",
@@ -5018,8 +5018,8 @@
    "gebiet": "Kreis Erlangen/Pegnitzgrund",
    "spielklasse": "Kreisklasse",
    "stufe": 9,
-   "geprueft": false,
-   "grund": "Kette (Kreis, Platz 2 im Gebiet)"
+   "geprueft": true,
+   "grund": "Felix 01.12.2026 (Bayernliga über Landesliga)"
   },
   {
    "mandant": "31",
@@ -5028,8 +5028,8 @@
    "gebiet": "Kreis Hof/Tirschenr./Wunsiedel",
    "spielklasse": "Kreisliga",
    "stufe": 8,
-   "geprueft": false,
-   "grund": "Kette (Kreis, Platz 1 im Gebiet)"
+   "geprueft": true,
+   "grund": "Felix 01.12.2026 (Bayernliga über Landesliga)"
   },
   {
    "mandant": "31",
@@ -5038,8 +5038,8 @@
    "gebiet": "Kreis Inn/Salzach",
    "spielklasse": "Kreisliga",
    "stufe": 8,
-   "geprueft": false,
-   "grund": "Kette (Kreis, Platz 1 im Gebiet)"
+   "geprueft": true,
+   "grund": "Felix 01.12.2026 (Bayernliga über Landesliga)"
   },
   {
    "mandant": "31",
@@ -5048,8 +5048,8 @@
    "gebiet": "Kreis Inn/Salzach",
    "spielklasse": "Kreisklasse",
    "stufe": 9,
-   "geprueft": false,
-   "grund": "Kette (Kreis, Platz 2 im Gebiet)"
+   "geprueft": true,
+   "grund": "Felix 01.12.2026 (Bayernliga über Landesliga)"
   },
   {
    "mandant": "31",
@@ -5058,8 +5058,8 @@
    "gebiet": "Kreis Inn/Salzach",
    "spielklasse": "A Klasse",
    "stufe": 10,
-   "geprueft": false,
-   "grund": "Kette (Kreis, Platz 3 im Gebiet)"
+   "geprueft": true,
+   "grund": "Felix 01.12.2026 (Bayernliga über Landesliga)"
   },
   {
    "mandant": "31",
@@ -5068,8 +5068,8 @@
    "gebiet": "Kreis München",
    "spielklasse": "Kreisliga",
    "stufe": 8,
-   "geprueft": false,
-   "grund": "Kette (Kreis, Platz 1 im Gebiet)"
+   "geprueft": true,
+   "grund": "Felix 01.12.2026 (Bayernliga über Landesliga)"
   },
   {
    "mandant": "31",
@@ -5078,8 +5078,8 @@
    "gebiet": "Kreis München",
    "spielklasse": "Kreisklasse",
    "stufe": 9,
-   "geprueft": false,
-   "grund": "Kette (Kreis, Platz 2 im Gebiet)"
+   "geprueft": true,
+   "grund": "Felix 01.12.2026 (Bayernliga über Landesliga)"
   },
   {
    "mandant": "31",
@@ -5088,8 +5088,8 @@
    "gebiet": "Kreis München",
    "spielklasse": "A Klasse",
    "stufe": 10,
-   "geprueft": false,
-   "grund": "Kette (Kreis, Platz 3 im Gebiet)"
+   "geprueft": true,
+   "grund": "Felix 01.12.2026 (Bayernliga über Landesliga)"
   },
   {
    "mandant": "31",
@@ -5098,8 +5098,8 @@
    "gebiet": "Kreis Neumarkt/Jura",
    "spielklasse": "Kreisliga",
    "stufe": 8,
-   "geprueft": false,
-   "grund": "Kette (Kreis, Platz 1 im Gebiet)"
+   "geprueft": true,
+   "grund": "Felix 01.12.2026 (Bayernliga über Landesliga)"
   },
   {
    "mandant": "31",
@@ -5108,8 +5108,8 @@
    "gebiet": "Kreis Neumarkt/Jura",
    "spielklasse": "Kreisklasse",
    "stufe": 9,
-   "geprueft": false,
-   "grund": "Kette (Kreis, Platz 2 im Gebiet)"
+   "geprueft": true,
+   "grund": "Felix 01.12.2026 (Bayernliga über Landesliga)"
   },
   {
    "mandant": "31",
@@ -5118,8 +5118,8 @@
    "gebiet": "Kreis Niederbayern Ost",
    "spielklasse": "Kreisliga",
    "stufe": 8,
-   "geprueft": false,
-   "grund": "Kette (Kreis, Platz 1 im Gebiet)"
+   "geprueft": true,
+   "grund": "Felix 01.12.2026 (Bayernliga über Landesliga)"
   },
   {
    "mandant": "31",
@@ -5128,8 +5128,8 @@
    "gebiet": "Kreis Niederbayern West",
    "spielklasse": "Kreisliga",
    "stufe": 8,
-   "geprueft": false,
-   "grund": "Kette (Kreis, Platz 1 im Gebiet)"
+   "geprueft": true,
+   "grund": "Felix 01.12.2026 (Bayernliga über Landesliga)"
   },
   {
    "mandant": "31",
@@ -5138,8 +5138,8 @@
    "gebiet": "Kreis Nürnberg/Frankenhöhe",
    "spielklasse": "Kreisliga",
    "stufe": 8,
-   "geprueft": false,
-   "grund": "Kette (Kreis, Platz 1 im Gebiet)"
+   "geprueft": true,
+   "grund": "Felix 01.12.2026 (Bayernliga über Landesliga)"
   },
   {
    "mandant": "31",
@@ -5148,8 +5148,8 @@
    "gebiet": "Kreis Nürnberg/Frankenhöhe",
    "spielklasse": "Kreisklasse",
    "stufe": 9,
-   "geprueft": false,
-   "grund": "Kette (Kreis, Platz 2 im Gebiet)"
+   "geprueft": true,
+   "grund": "Felix 01.12.2026 (Bayernliga über Landesliga)"
   },
   {
    "mandant": "31",
@@ -5158,8 +5158,8 @@
    "gebiet": "Kreis Regensburg",
    "spielklasse": "Kreisliga",
    "stufe": 8,
-   "geprueft": false,
-   "grund": "Kette (Kreis, Platz 1 im Gebiet)"
+   "geprueft": true,
+   "grund": "Felix 01.12.2026 (Bayernliga über Landesliga)"
   },
   {
    "mandant": "31",
@@ -5168,8 +5168,8 @@
    "gebiet": "Kreis Rhön",
    "spielklasse": "Kreisliga",
    "stufe": 8,
-   "geprueft": false,
-   "grund": "Kette (Kreis, Platz 1 im Gebiet)"
+   "geprueft": true,
+   "grund": "Felix 01.12.2026 (Bayernliga über Landesliga)"
   },
   {
    "mandant": "31",
@@ -5178,8 +5178,8 @@
    "gebiet": "Kreis Würzburg",
    "spielklasse": "Kreisliga",
    "stufe": 8,
-   "geprueft": false,
-   "grund": "Kette (Kreis, Platz 1 im Gebiet)"
+   "geprueft": true,
+   "grund": "Felix 01.12.2026 (Bayernliga über Landesliga)"
   },
   {
    "mandant": "31",
@@ -5188,8 +5188,8 @@
    "gebiet": "Kreis Zugspitze",
    "spielklasse": "Kreisliga",
    "stufe": 8,
-   "geprueft": false,
-   "grund": "Kette (Kreis, Platz 1 im Gebiet)"
+   "geprueft": true,
+   "grund": "Felix 01.12.2026 (Bayernliga über Landesliga)"
   },
   {
    "mandant": "31",
@@ -5198,8 +5198,8 @@
    "gebiet": "Kreis Zugspitze",
    "spielklasse": "Kreisklasse",
    "stufe": 9,
-   "geprueft": false,
-   "grund": "Kette (Kreis, Platz 2 im Gebiet)"
+   "geprueft": true,
+   "grund": "Felix 01.12.2026 (Bayernliga über Landesliga)"
   },
   {
    "mandant": "31",
@@ -5208,8 +5208,8 @@
    "gebiet": "Kreis Zugspitze",
    "spielklasse": "A Klasse",
    "stufe": 10,
-   "geprueft": false,
-   "grund": "Kette (Kreis, Platz 3 im Gebiet)"
+   "geprueft": true,
+   "grund": "Felix 01.12.2026 (Bayernliga über Landesliga)"
   },
   {
    "mandant": "31",
@@ -6177,9 +6177,9 @@
    "art": "Frauen",
    "gebiet": "Baden",
    "spielklasse": "Verbandsliga",
-   "stufe": 4,
-   "geprueft": false,
-   "grund": "Kette (Verband, Platz 1 im Gebiet)"
+   "stufe": 5,
+   "geprueft": true,
+   "grund": "01.12.2026 wie Südbaden (Oberliga BW = 4, Menüreihenfolge)"
   },
   {
    "mandant": "32",
@@ -6187,9 +6187,9 @@
    "art": "Frauen",
    "gebiet": "Baden",
    "spielklasse": "Landesliga",
-   "stufe": 5,
-   "geprueft": false,
-   "grund": "Kette (Verband, Platz 2 im Gebiet)"
+   "stufe": 6,
+   "geprueft": true,
+   "grund": "01.12.2026 wie Südbaden (Oberliga BW = 4, Menüreihenfolge)"
   },
   {
    "mandant": "32",
@@ -6197,9 +6197,9 @@
    "art": "Frauen",
    "gebiet": "Kreis Mosbach",
    "spielklasse": "Kreisliga",
-   "stufe": 6,
-   "geprueft": false,
-   "grund": "Kette (Kreis, Platz 1 im Gebiet)"
+   "stufe": 7,
+   "geprueft": true,
+   "grund": "01.12.2026 wie Südbaden (Oberliga BW = 4, Menüreihenfolge)"
   },
   {
    "mandant": "32",
@@ -6557,9 +6557,9 @@
    "art": "Frauen",
    "gebiet": "Bodensee",
    "spielklasse": "1.Kreisliga (A)",
-   "stufe": 4,
-   "geprueft": false,
-   "grund": "Kette (Verband, Platz 1 im Gebiet)"
+   "stufe": 8,
+   "geprueft": true,
+   "grund": "Felix 01.12.2026 (Oberliga BW = 4, Menüreihenfolge)"
   },
   {
    "mandant": "33",
@@ -6567,9 +6567,9 @@
    "art": "Frauen",
    "gebiet": "Freiburg",
    "spielklasse": "1.Kreisliga (A)",
-   "stufe": 4,
-   "geprueft": false,
-   "grund": "Kette (Verband, Platz 1 im Gebiet)"
+   "stufe": 8,
+   "geprueft": true,
+   "grund": "Felix 01.12.2026 (Oberliga BW = 4, Menüreihenfolge)"
   },
   {
    "mandant": "33",
@@ -6577,9 +6577,9 @@
    "art": "Frauen",
    "gebiet": "Offenburg",
    "spielklasse": "1.Kreisliga (A)",
-   "stufe": 4,
-   "geprueft": false,
-   "grund": "Kette (Verband, Platz 1 im Gebiet)"
+   "stufe": 8,
+   "geprueft": true,
+   "grund": "Felix 01.12.2026 (Oberliga BW = 4, Menüreihenfolge)"
   },
   {
    "mandant": "33",
@@ -6587,9 +6587,9 @@
    "art": "Frauen",
    "gebiet": "Schwarzwald",
    "spielklasse": "1.Kreisliga (A)",
-   "stufe": 4,
-   "geprueft": false,
-   "grund": "Kette (Verband, Platz 1 im Gebiet)"
+   "stufe": 8,
+   "geprueft": true,
+   "grund": "Felix 01.12.2026 (Oberliga BW = 4, Menüreihenfolge)"
   },
   {
    "mandant": "33",
@@ -6597,9 +6597,9 @@
    "art": "Frauen",
    "gebiet": "Schwarzwald",
    "spielklasse": "2.Kreisliga (B)",
-   "stufe": 5,
-   "geprueft": false,
-   "grund": "Kette (Verband, Platz 2 im Gebiet)"
+   "stufe": 9,
+   "geprueft": true,
+   "grund": "Felix 01.12.2026 (Oberliga BW = 4, Menüreihenfolge)"
   },
   {
    "mandant": "33",
@@ -6607,9 +6607,9 @@
    "art": "Frauen",
    "gebiet": "Südbaden",
    "spielklasse": "Verbandsliga",
-   "stufe": 4,
-   "geprueft": false,
-   "grund": "Kette (Verband, Platz 1 im Gebiet)"
+   "stufe": 5,
+   "geprueft": true,
+   "grund": "Felix 01.12.2026 (Oberliga BW = 4, Menüreihenfolge)"
   },
   {
    "mandant": "33",
@@ -6617,9 +6617,9 @@
    "art": "Frauen",
    "gebiet": "Südbaden",
    "spielklasse": "Landesliga",
-   "stufe": 5,
-   "geprueft": false,
-   "grund": "Kette (Verband, Platz 2 im Gebiet)"
+   "stufe": 6,
+   "geprueft": true,
+   "grund": "Felix 01.12.2026 (Oberliga BW = 4, Menüreihenfolge)"
   },
   {
    "mandant": "33",
@@ -6627,9 +6627,9 @@
    "art": "Frauen",
    "gebiet": "Bezirk Baden-Baden",
    "spielklasse": "Bezirksliga",
-   "stufe": 6,
-   "geprueft": false,
-   "grund": "Kette (Bezirk, Platz 1 im Gebiet)"
+   "stufe": 7,
+   "geprueft": true,
+   "grund": "Felix 01.12.2026 (Oberliga BW = 4, Menüreihenfolge)"
   },
   {
    "mandant": "33",
@@ -6637,9 +6637,9 @@
    "art": "Frauen",
    "gebiet": "Bezirk Bodensee",
    "spielklasse": "Bezirksliga",
-   "stufe": 6,
-   "geprueft": false,
-   "grund": "Kette (Bezirk, Platz 1 im Gebiet)"
+   "stufe": 7,
+   "geprueft": true,
+   "grund": "Felix 01.12.2026 (Oberliga BW = 4, Menüreihenfolge)"
   },
   {
    "mandant": "33",
@@ -6647,9 +6647,9 @@
    "art": "Frauen",
    "gebiet": "Bezirk Freiburg",
    "spielklasse": "Bezirksliga",
-   "stufe": 6,
-   "geprueft": false,
-   "grund": "Kette (Bezirk, Platz 1 im Gebiet)"
+   "stufe": 7,
+   "geprueft": true,
+   "grund": "Felix 01.12.2026 (Oberliga BW = 4, Menüreihenfolge)"
   },
   {
    "mandant": "33",
@@ -6657,9 +6657,9 @@
    "art": "Frauen",
    "gebiet": "Bezirk Hochrhein",
    "spielklasse": "Bezirksliga",
-   "stufe": 6,
-   "geprueft": false,
-   "grund": "Kette (Bezirk, Platz 1 im Gebiet)"
+   "stufe": 7,
+   "geprueft": true,
+   "grund": "Felix 01.12.2026 (Oberliga BW = 4, Menüreihenfolge)"
   },
   {
    "mandant": "33",
@@ -6667,9 +6667,9 @@
    "art": "Frauen",
    "gebiet": "Bezirk Offenburg",
    "spielklasse": "Bezirksliga",
-   "stufe": 6,
-   "geprueft": false,
-   "grund": "Kette (Bezirk, Platz 1 im Gebiet)"
+   "stufe": 7,
+   "geprueft": true,
+   "grund": "Felix 01.12.2026 (Oberliga BW = 4, Menüreihenfolge)"
   },
   {
    "mandant": "33",
@@ -6677,9 +6677,9 @@
    "art": "Frauen",
    "gebiet": "Bezirk Schwarzwald",
    "spielklasse": "Bezirksliga",
-   "stufe": 6,
-   "geprueft": false,
-   "grund": "Kette (Bezirk, Platz 1 im Gebiet)"
+   "stufe": 7,
+   "geprueft": true,
+   "grund": "Felix 01.12.2026 (Oberliga BW = 4, Menüreihenfolge)"
   },
   {
    "mandant": "33",
@@ -8367,9 +8367,9 @@
    "art": "Frauen",
    "gebiet": "Württemberg",
    "spielklasse": "Verbandsliga",
-   "stufe": 4,
-   "geprueft": false,
-   "grund": "Kette (Verband, Platz 1 im Gebiet)"
+   "stufe": 5,
+   "geprueft": true,
+   "grund": "01.12.2026 wie Südbaden (Oberliga BW = 4, Menüreihenfolge)"
   },
   {
    "mandant": "35",
@@ -8377,9 +8377,9 @@
    "art": "Frauen",
    "gebiet": "Württemberg",
    "spielklasse": "Landesliga",
-   "stufe": 5,
-   "geprueft": false,
-   "grund": "Kette (Verband, Platz 2 im Gebiet)"
+   "stufe": 6,
+   "geprueft": true,
+   "grund": "01.12.2026 wie Südbaden (Oberliga BW = 4, Menüreihenfolge)"
   },
   {
    "mandant": "35",
@@ -8387,9 +8387,9 @@
    "art": "Frauen",
    "gebiet": "Württemberg",
    "spielklasse": "Regionenliga",
-   "stufe": 6,
-   "geprueft": false,
-   "grund": "Kette (Verband, Platz 3 im Gebiet)"
+   "stufe": 7,
+   "geprueft": true,
+   "grund": "01.12.2026 wie Südbaden (Oberliga BW = 4, Menüreihenfolge)"
   },
   {
    "mandant": "35",
@@ -8397,9 +8397,9 @@
    "art": "Frauen",
    "gebiet": "Bezirk Alb",
    "spielklasse": "Bezirksliga",
-   "stufe": 7,
-   "geprueft": false,
-   "grund": "Kette (Bezirk, Platz 1 im Gebiet)"
+   "stufe": 8,
+   "geprueft": true,
+   "grund": "01.12.2026 wie Südbaden (Oberliga BW = 4, Menüreihenfolge)"
   },
   {
    "mandant": "35",
@@ -8407,9 +8407,9 @@
    "art": "Frauen",
    "gebiet": "Bezirk Bodensee",
    "spielklasse": "Bezirksliga",
-   "stufe": 7,
-   "geprueft": false,
-   "grund": "Kette (Bezirk, Platz 1 im Gebiet)"
+   "stufe": 8,
+   "geprueft": true,
+   "grund": "01.12.2026 wie Südbaden (Oberliga BW = 4, Menüreihenfolge)"
   },
   {
    "mandant": "35",
@@ -8417,9 +8417,9 @@
    "art": "Frauen",
    "gebiet": "Bezirk Bodensee (K)",
    "spielklasse": "Kreisliga A; Kreisliga",
-   "stufe": 7,
-   "geprueft": false,
-   "grund": "Kette (Bezirk, Platz 1 im Gebiet)"
+   "stufe": 9,
+   "geprueft": true,
+   "grund": "01.12.2026 wie Südbaden (Oberliga BW = 4, Menüreihenfolge)"
   },
   {
    "mandant": "35",
@@ -8427,9 +8427,9 @@
    "art": "Frauen",
    "gebiet": "Bezirk Donau/Iller",
    "spielklasse": "Bezirksliga",
-   "stufe": 7,
-   "geprueft": false,
-   "grund": "Kette (Bezirk, Platz 1 im Gebiet)"
+   "stufe": 8,
+   "geprueft": true,
+   "grund": "01.12.2026 wie Südbaden (Oberliga BW = 4, Menüreihenfolge)"
   },
   {
    "mandant": "35",
@@ -8437,9 +8437,9 @@
    "art": "Frauen",
    "gebiet": "Bezirk Enz/Murr",
    "spielklasse": "Bezirksliga",
-   "stufe": 7,
-   "geprueft": false,
-   "grund": "Kette (Bezirk, Platz 1 im Gebiet)"
+   "stufe": 8,
+   "geprueft": true,
+   "grund": "01.12.2026 wie Südbaden (Oberliga BW = 4, Menüreihenfolge)"
   },
   {
    "mandant": "35",
@@ -8447,9 +8447,9 @@
    "art": "Frauen",
    "gebiet": "Bezirk Franken",
    "spielklasse": "Bezirksliga",
-   "stufe": 7,
-   "geprueft": false,
-   "grund": "Kette (Bezirk, Platz 1 im Gebiet)"
+   "stufe": 8,
+   "geprueft": true,
+   "grund": "01.12.2026 wie Südbaden (Oberliga BW = 4, Menüreihenfolge)"
   },
   {
    "mandant": "35",
@@ -8457,9 +8457,9 @@
    "art": "Frauen",
    "gebiet": "Bezirk Franken (K)",
    "spielklasse": "Kreisliga A; Kreisliga",
-   "stufe": 7,
-   "geprueft": false,
-   "grund": "Kette (Bezirk, Platz 1 im Gebiet)"
+   "stufe": 9,
+   "geprueft": true,
+   "grund": "01.12.2026 wie Südbaden (Oberliga BW = 4, Menüreihenfolge)"
   },
   {
    "mandant": "35",
@@ -8467,9 +8467,9 @@
    "art": "Frauen",
    "gebiet": "Bezirk Neckar/Fils",
    "spielklasse": "Bezirksliga",
-   "stufe": 7,
-   "geprueft": false,
-   "grund": "Kette (Bezirk, Platz 1 im Gebiet)"
+   "stufe": 8,
+   "geprueft": true,
+   "grund": "01.12.2026 wie Südbaden (Oberliga BW = 4, Menüreihenfolge)"
   },
   {
    "mandant": "35",
@@ -8477,9 +8477,9 @@
    "art": "Frauen",
    "gebiet": "Bezirk Neckar/Fils (K)",
    "spielklasse": "Kreisliga A; Kreisliga",
-   "stufe": 7,
-   "geprueft": false,
-   "grund": "Kette (Bezirk, Platz 1 im Gebiet)"
+   "stufe": 9,
+   "geprueft": true,
+   "grund": "01.12.2026 wie Südbaden (Oberliga BW = 4, Menüreihenfolge)"
   },
   {
    "mandant": "35",
@@ -8487,9 +8487,9 @@
    "art": "Frauen",
    "gebiet": "Bezirk Nordschwarzwald",
    "spielklasse": "Bezirksliga",
-   "stufe": 7,
-   "geprueft": false,
-   "grund": "Kette (Bezirk, Platz 1 im Gebiet)"
+   "stufe": 8,
+   "geprueft": true,
+   "grund": "01.12.2026 wie Südbaden (Oberliga BW = 4, Menüreihenfolge)"
   },
   {
    "mandant": "35",
@@ -8497,9 +8497,9 @@
    "art": "Frauen",
    "gebiet": "Bezirk Oberschwaben",
    "spielklasse": "Bezirksliga",
-   "stufe": 7,
-   "geprueft": false,
-   "grund": "Kette (Bezirk, Platz 1 im Gebiet)"
+   "stufe": 8,
+   "geprueft": true,
+   "grund": "01.12.2026 wie Südbaden (Oberliga BW = 4, Menüreihenfolge)"
   },
   {
    "mandant": "35",
@@ -8507,9 +8507,9 @@
    "art": "Frauen",
    "gebiet": "Bezirk Ostwürttemberg",
    "spielklasse": "Bezirksliga",
-   "stufe": 7,
-   "geprueft": false,
-   "grund": "Kette (Bezirk, Platz 1 im Gebiet)"
+   "stufe": 8,
+   "geprueft": true,
+   "grund": "01.12.2026 wie Südbaden (Oberliga BW = 4, Menüreihenfolge)"
   },
   {
    "mandant": "35",
@@ -8517,9 +8517,9 @@
    "art": "Frauen",
    "gebiet": "Bezirk Rems/Murr/Hall",
    "spielklasse": "Bezirksliga",
-   "stufe": 7,
-   "geprueft": false,
-   "grund": "Kette (Bezirk, Platz 1 im Gebiet)"
+   "stufe": 8,
+   "geprueft": true,
+   "grund": "01.12.2026 wie Südbaden (Oberliga BW = 4, Menüreihenfolge)"
   },
   {
    "mandant": "35",
@@ -8527,9 +8527,9 @@
    "art": "Frauen",
    "gebiet": "Bezirk Rems/Murr/Hall (K)",
    "spielklasse": "Kreisliga A; Kreisliga",
-   "stufe": 7,
-   "geprueft": false,
-   "grund": "Kette (Bezirk, Platz 1 im Gebiet)"
+   "stufe": 9,
+   "geprueft": true,
+   "grund": "01.12.2026 wie Südbaden (Oberliga BW = 4, Menüreihenfolge)"
   },
   {
    "mandant": "35",
@@ -8537,9 +8537,9 @@
    "art": "Frauen",
    "gebiet": "Bezirk Schwarzwald/Zollern",
    "spielklasse": "Bezirksliga",
-   "stufe": 7,
-   "geprueft": false,
-   "grund": "Kette (Bezirk, Platz 1 im Gebiet)"
+   "stufe": 8,
+   "geprueft": true,
+   "grund": "01.12.2026 wie Südbaden (Oberliga BW = 4, Menüreihenfolge)"
   },
   {
    "mandant": "35",
@@ -8547,9 +8547,9 @@
    "art": "Frauen",
    "gebiet": "Bezirk Stuttgart/Böblingen",
    "spielklasse": "Bezirksliga",
-   "stufe": 7,
-   "geprueft": false,
-   "grund": "Kette (Bezirk, Platz 1 im Gebiet)"
+   "stufe": 8,
+   "geprueft": true,
+   "grund": "01.12.2026 wie Südbaden (Oberliga BW = 4, Menüreihenfolge)"
   },
   {
    "mandant": "35",
@@ -8557,9 +8557,9 @@
    "art": "Frauen",
    "gebiet": "Bezirk Stuttgart/Böblingen (K)",
    "spielklasse": "Kreisliga A; Kreisliga",
-   "stufe": 7,
-   "geprueft": false,
-   "grund": "Kette (Bezirk, Platz 1 im Gebiet)"
+   "stufe": 9,
+   "geprueft": true,
+   "grund": "01.12.2026 wie Südbaden (Oberliga BW = 4, Menüreihenfolge)"
   },
   {
    "mandant": "35",
