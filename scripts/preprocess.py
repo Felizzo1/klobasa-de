@@ -146,8 +146,13 @@ def main():
     with open(os.path.join(DATA, 'logs', 'ligatyp_pruefliste.tsv'), 'w', encoding='utf-8') as f:
         f.write(f"# {datetime.now():%F %T}  Modus {'filter' if filtern else 'pruefen (nichts ausgefiltert)'}; "
                 "Freigabe: data/ligatyp_freigabe.json\nstaffel_id\tmandant\tart\tspielklasse\tgebiet\tname\tspiele\tgrund\n")
-        for k, (g, r, n) in sorted(raus.items(), key=lambda x: (x[1][1][12], x[1][1][10])):
-            f.write(f'{k}\t{r[12]}\t{r[11]}\t{r[14]}\t{r[13]}\t{r[10]}\t{n}\t{g}\n')
+        sortiert = sorted(raus.items(), key=lambda x: (x[1][1][12], x[1][1][10]))
+        for k, (g, r, n) in sortiert:   # offene Fälle zuerst, bestätigte Ausschlüsse nur als Kommentar
+            if not g.startswith('bestätigt'):
+                f.write(f'{k}\t{r[12]}\t{r[11]}\t{r[14]}\t{r[13]}\t{r[10]}\t{n}\t{g}\n')
+        for k, (g, r, n) in sortiert:
+            if g.startswith('bestätigt'):
+                f.write(f'# {k}\t{r[12]}\t{r[11]}\t{r[14]}\t{r[13]}\t{r[10]}\t{n}\t{g}\n')
     if filtern:
         rows = [r for r in rows if r[9] not in raus]
     packs = {}

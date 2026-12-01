@@ -5,6 +5,7 @@
   .venv/bin/python -I scripts/erstbefuellung.py --veroeffentlicht          Liste für den täglichen Lauf (63 + fertige Verbände)
   .venv/bin/python -I scripts/erstbefuellung.py --halten 03 "Grund"        Verband nicht veröffentlichen
   .venv/bin/python -I scripts/erstbefuellung.py --loslassen 03             wieder veröffentlichen
+  .venv/bin/python -I scripts/erstbefuellung.py --neu 03                   Verband in der nächsten Nacht neu befüllen
 
 Je Verband (kleine zuerst): crawl.py (Menü, Spielpläne, Druckansicht, Vereinsspielpläne) -> venues.py ->
 ligaebenen_entwurf.py (Entwurf aus Europlan-Stufen, geprüfte Einträge bleiben). Die Verbände werden der Reihe nach
@@ -110,6 +111,12 @@ def pause(lock):
     return True
 
 def main():
+    if '-h' in sys.argv or '--help' in sys.argv:
+        print(__doc__); return
+    bekannt = {'--status', '--veroeffentlicht', '--halten', '--loslassen', '--freigabe', '--start-bis', '--neu'}
+    unbekannt = [a for a in sys.argv[1:] if a.startswith('-') and a not in bekannt]
+    if unbekannt:
+        sys.exit(f'Unbekannte Option {" ".join(unbekannt)} – Hilfe: --help')
     os.makedirs(os.path.dirname(LOG), exist_ok=True)
     s = lade()
     if '--status' in sys.argv:
@@ -128,6 +135,16 @@ def main():
     if '--loslassen' in sys.argv:
         md = sys.argv[sys.argv.index('--loslassen') + 1]
         s.setdefault('zurueckgehalten', {}).pop(md, None); speichere(s); log(f'{md} wird wieder veröffentlicht'); return
+    if '--neu' in sys.argv:
+        md = sys.argv[sys.argv.index('--neu') + 1]
+        e = s['verbaende'].get(md)
+        if not e: sys.exit(f'Verband {md} unbekannt')
+        e['status'] = 'offen'; e['naechte'] = 0; e['minuten'] = 0
+        e['vorher'] = {'fertig': e.pop('fertig', None), 'bilanz': e.pop('bilanz', None)}
+        speichere(s)
+        log(f'{md} {e["name"]} wieder offen: Neubefüllung in der nächsten Nacht'
+            + (f' (bleibt zurückgehalten: {s["zurueckgehalten"][md]})' if md in s.get('zurueckgehalten', {}) else ''))
+        return
     if '--freigabe' in sys.argv:
         g = gesperrt()
         if g: os.remove(SPERRDATEI)

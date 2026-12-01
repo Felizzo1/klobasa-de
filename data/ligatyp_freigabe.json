@@ -1,6 +1,11 @@
 {
-  "hinweis": "Staffeln mit ungewöhnlichem Namen, die trotz Positivliste auf die Seite dürfen (scripts/ligatyp.py). Von Felix freigegeben.",
+  "hinweis": "Staffeln mit ungewöhnlichem Namen, die trotz Positivliste auf die Seite dürfen (scripts/ligatyp.py). Von Felix freigegeben. „ausgeschlossen“: von Felix bestätigt, nicht auf die Seite (erscheinen in der Prüfliste nur noch als Kommentar).",
   "staffeln": {
     "031KUBKDGG000004VS5489BUVVKNMR0J-G": "Frauen-Kreisliga Westküste, Staffel 4 West (WK) – echte Liga (25.11.2026)"
+  },
+  "ausgeschlossen": {
+    "031E3IEI0800000AVS5489BTVUS470OH-G": "Freizeitliga - Gruppe 1 + 2, Kreis Essen – bestätigt raus (01.12.2026)",
+    "031VDQUU08000005VS5489BUVSORQI22-G": "Privatmannschaften, Kreis Mannheim – bestätigt raus (01.12.2026)",
+    "031BHDHS8S000006VS5489BTVUS470OH-G": "Inklusionsliga Freiburg – bestätigt raus (01.12.2026)"
   }
 }

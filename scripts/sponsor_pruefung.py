@@ -5,7 +5,8 @@
 
 CZ: lädt data.enc der fotbal-Seite (gleiches Passwort, KLOBASA_PASSWORT), kürzt wie czName() in site/index.html mit der
     Liste site/cz_sponsoren.json. DE: Staffelnamen aus der Datenbank, gekürzt mit liga_name() aus preprocess.py.
-Verdächtig nach dem Kürzen: Wörter in Großbuchstaben (außer üblichen Abkürzungen und Ligawörtern), „°“, Firmenzusätze
+Verdächtig nach dem Kürzen: Wörter in Großbuchstaben (außer üblichen Abkürzungen und Ligawörtern, in DE außer Kreiskürzeln
+mit 2–4 Großbuchstaben wie CHA/SAD; Ausnahme bekannte Sponsoren wie AOK), „°“, Firmenzusätze
 (s.r.o., GmbH, .cz …) und ein angehängter Teil nach „ - “ oder „|“ ohne Ligawort.
 Ausgabe: ~/klobasa-de-data/logs/sponsoren_verdacht.txt (bei jedem Lauf neu) und eine Zeile auf stdout.
 """
@@ -49,16 +50,22 @@ LIGAWORT = re.compile(r'(?i)skupin|sk\.|třída|tř\.|přebor|muž|žen|dospěl|
                       r'gruppe|^[a-z]$|^\d+$|ská$|ské$|sko$')
 FIRMA = re.compile(r'(?i)s\.r\.o\.|a\.s\.|gmbh|\bag\b|\bkg\b|\.cz\b|\.de\b|\.com\b|\bgroup\b|\bsport\b|°')
 
-def verdacht(name):
+# DE: Kreiskürzel (2–4 Großbuchstaben, auch kombiniert mit „/“ wie CHA/SAD, HO/TIR/WUN) gelten als erlaubt (Felix, 01.12.2026).
+# Ausnahme: bekannte Sponsoren in Kürzelform bleiben verdächtig.
+KUERZEL_DE = re.compile(r'^[A-ZÄÖÜ]{2,4}(?:/[A-ZÄÖÜ]{2,4})*$')
+SPONSOR_KURZ = {'AOK'}
+
+def verdacht(name, de=False):
     gr = []
     caps = [w for w in re.findall(r'[A-Za-zÀ-žß.]+', name) if len(w.strip('.')) >= 3 and w.strip('.').isupper()
-            and w.replace('.', '').upper() not in OK_CAPS]
+            and w.replace('.', '').upper() not in OK_CAPS
+            and not (de and KUERZEL_DE.match(w.strip('.')) and w.strip('.') not in SPONSOR_KURZ)]
     if caps: gr.append('Großbuchstaben: ' + ' '.join(caps))
     if FIRMA.search(name): gr.append('Firmenzusatz/°')
     teile = re.split(r'\s+[-|–]\s+|\s*\|\s*', name)
     if len(teile) > 1:
         rest = teile[-1].strip()
-        if rest and rest.upper() not in OK_CAPS and not any(LIGAWORT.search(w) for w in rest.split()) and not re.search(r'(?i)liga|klasse', rest):
+        if rest and rest.upper() not in OK_CAPS and not (de and KUERZEL_DE.match(rest) and rest not in SPONSOR_KURZ) and not any(LIGAWORT.search(w) for w in rest.split()) and not re.search(r'(?i)liga|klasse', rest):
             gr.append(f'angehängt: „{rest}“')
     return gr
 
@@ -82,7 +89,7 @@ def main():
     # DE
     c = sqlite3.connect(os.path.join(DATA, 'klobasa.sqlite'))
     for orig, sk in c.execute('SELECT DISTINCT name, spielklasse FROM staffeln WHERE im_menue=1 ORDER BY name'):
-        kurz = liga_name(orig, sk); g = verdacht(kurz)
+        kurz = liga_name(orig, sk); g = verdacht(kurz, de=True)
         if g: n_de += 1; zeilen.append(f'DE\t{kurz}\t{orig}\t{"; ".join(g)}')
     with open(OUT, 'w', encoding='utf-8') as f:
         f.write('# Ligennamen, die nach dem Kürzen noch nach Sponsor aussehen. Nachtragen: site/cz_sponsoren.json (CZ) '

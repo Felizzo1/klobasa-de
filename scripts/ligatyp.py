@@ -13,6 +13,7 @@ Warum auch der Name: fussball.de gibt Freizeitligen eine normale Spielklasse (�
 Spielklasse „Kreisliga D“). „Freizeit“ ist keine Region, also Prüfliste.
 
 Ausnahmen von Hand (echte Ligen mit ungewöhnlichem Namen): data/ligatyp_freigabe.json, {"staffeln": {"<STAFFEL-ID>": "Grund"}}.
+Bestätigte Ausschlüsse: dort {"ausgeschlossen": {"<STAFFEL-ID>": "Grund"}} – bleiben draußen, Grund beginnt mit „bestätigt“.
 """
 import json, os, re
 
@@ -55,9 +56,9 @@ def _regionen(gebiet, mandant_name):
     return toks
 
 
-def _freigabe():
+def _freigabe(teil='staffeln'):
     try:
-        return json.load(open(FREIGABE, encoding='utf-8')).get('staffeln', {})
+        return json.load(open(FREIGABE, encoding='utf-8')).get(teil, {})
     except FileNotFoundError:
         return {}
 
@@ -65,11 +66,14 @@ def _freigabe():
 class Ligatyp:
     def __init__(self):
         self.frei = _freigabe()
+        self.raus = _freigabe('ausgeschlossen')
 
     def pruefe(self, staffel_id, name, spielklasse, gebiet='', mandant_name='', name_ohne_sponsor=''):
         """None = bekannte Liga; sonst Grund für die Prüfliste."""
         if staffel_id in self.frei:
             return None
+        if staffel_id in self.raus:
+            return 'bestätigt raus: ' + self.raus[staffel_id]
         if not (TYP_RE.search(spielklasse or '') or SK_REGIONAL.search(spielklasse or '')):
             return 'Spielklasse kein bekannter Ligatyp'
         for n in {re.sub(r'\s+', ' ', name or ''), name_ohne_sponsor or ''}:
