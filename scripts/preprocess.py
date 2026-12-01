@@ -56,8 +56,37 @@ LIGA_KURZ = re.compile(r'(?:(?<=^)|(?<=[\s\-.+]))(?:(\d)\.\s*)?((?:F|R)?(?:KK|KL
 KREISKUERZEL = re.compile(r'^[A-ZÄÖÜ]{2,4}(?:/[A-ZÄÖÜ]{2,4})*$')
 SPONSOR_KURZ = {'AOK', 'IGA'}   # Sponsoren in Kürzelform (auch von sponsor_pruefung.py genutzt)
 
+# Staffelname beginnt mit einem Ligakürzel: genau dieses Kürzel durch die Spielklasse aus dem Menü ersetzen, aber nur, wenn
+# die Spielklasse eindeutig zum Kürzel passt (nie raten; Felix, 01.12.2026). Regionalkürzel (DA, KL/DOB) bleiben unberührt.
+KUERZEL_TYP = {'KK': 'kreisklasse', 'KL': 'kreisliga', 'KOL': 'kreisoberliga', 'BZL': 'bezirksliga', 'BOL': 'bezirksoberliga',
+               'LL': 'landesliga', 'LK': 'landesklasse', 'VL': 'verbandsliga', 'OL': 'oberliga', 'SK': 'sonderklasse',
+               'AK': 'a[ -]klasse', 'BK': 'b[ -]klasse', 'CK': 'c[ -]klasse'}
+KUERZEL_ANFANG = re.compile(r'^(?:(\d)\.\s*)?(?:F|R)?(' + '|'.join(sorted(KUERZEL_TYP, key=len, reverse=True)) +
+                            r')(?![A-Za-zÄÖÜäöüß])\s*(.*)$')
+
+def kuerzel_ersetzen(n, spielklasse):
+    m = KUERZEL_ANFANG.match(n)
+    if not m or not spielklasse or re.search(r'[/;]', spielklasse):   # „Kreisliga A; Kreisliga“: mehrdeutig, Kürzel bleibt
+        return n
+    nr, kz, rest = m.groups()
+    if re.search(r'(?i)liga|klasse', rest):
+        return rest                                                   # „FOL Frauen-Oberliga Hamburg“: Ligatyp steht schon da
+    typ = re.search(KUERZEL_TYP[kz], spielklasse, re.I)
+    if not typ:
+        return n                                                      # Kürzel passt nicht zur Spielklasse: nicht raten
+    sk_nr = re.match(r'\s*(\d)\.', spielklasse)
+    if nr and sk_nr and nr != sk_nr.group(1):
+        return n
+    sk = re.sub(r'(\d)\.(?=\S)', r'\1. ', spielklasse.strip())
+    if nr and not sk_nr:
+        sk = f'{nr}. {sk}'
+    zusatz = spielklasse[typ.end():].strip()                          # „Kreisliga A“ + „KL A 1“ -> „Kreisliga A 1“
+    if zusatz and re.match(re.escape(zusatz) + r'(?:\s|$)', rest):
+        rest = rest[len(zusatz):].strip()
+    return (sk + ' ' + rest).strip()
+
 def liga_name(name, spielklasse=''):
-    """Ligenname ohne Sponsor. Kürzel bleiben, wie sie sind (KL/DOB, KOL, FKOL DA)."""
+    """Ligenname ohne Sponsor; ein Ligakürzel am Anfang wird durch die Spielklasse ersetzt (FKOL DA -> Kreisoberliga DA)."""
     n = re.sub(r'\s+', ' ', ohne_personen_klammer(name)).strip()
     n = re.sub(r'\s*-\s*Herren$', '', n)
     if n.isupper() and any(len(w) > 4 for w in re.findall(r'[A-ZÄÖÜ]+', n)):
@@ -76,6 +105,7 @@ def liga_name(name, spielklasse=''):
             n = ' '.join(vorn + [(m.group(1) + '. ' if m.group(1) else '') + rest])
         elif m.group(1) and m.start() == 0:
             n = m.group(1) + '. ' + rest
+    n = kuerzel_ersetzen(n, spielklasse)
     n = re.sub(r'(\d)\.(?=[A-ZÄÖÜ])', r'\1. ', n).strip(' -')
     n = n[:1].upper() + n[1:]
     if n.lower() in ('liga', 'klasse', 'oberliga') and spielklasse and spielklasse.lower() != n.lower():
