@@ -861,7 +861,7 @@ function buildAnlagen(){
 // Clusterregel je Zoomstufe; ab CL_MAX+1 (Zoom 12) keine Cluster mehr, nur Anlagen.
 // Bis Zoom 7 Radius 50 px, Zoom 8 35 px; ab Zoom 9 nur, was sich auf dem Bildschirm überdecken würde (Abstand kleiner als
 // der halbe Durchmesser beider Marker, Cluster mit Ring). Cluster mit 2–3 Spielen, deren Teile sich nicht überdecken, entstehen nicht.
-const CL_MAX=11, CL_MIN=3, CL_OV=9, clR=z=>z<=7?50:z<=8?35:60;   // 60 = Suchradius für die Überdeckung (größte Marker)
+const CL_MAX=11, CL_MIN=3, CL_OV=9, CL_KLEIN=8, clR=z=>z<=7?50:z<=8?35:60;   // 60 = Suchradius für die Überdeckung (größte Marker)
 const mkD=nd=>ptSize(nd.n)+(nd.cl?8:0);                          // sichtbarer Durchmesser inkl. Ring
 const deckt=(a,b,sc)=>Math.hypot(a.x-b.x,a.y-b.y)*sc<(mkD(a)+mkD(b))/2;
 const lngX=l=>l/360+.5, latY=l=>{ const s=Math.sin(l*Math.PI/180); return Math.min(1,Math.max(0,.5-.25*Math.log((1+s)/(1-s))/Math.PI)); };
@@ -883,8 +883,9 @@ function buildClusters(){
       for(let i=gi-1;i<=gi+1;i++) for(let j=gj-1;j<=gj+1;j++) for(const b of grid.get(key(i,j))||[])
         if(!used.has(b)&&b.reg===a.reg&&(z>=CL_OV?deckt(a,b,sc):(b.x-a.x)**2+(b.y-a.y)**2<=r*r)) nb.push(b);
       const all=[a,...nb];
-      // kleiner Cluster (2–3 Spiele), dessen Teile sich nicht überdecken: einzeln lassen
-      if(nb.length&&all.reduce((n,c)=>n+c.n,0)<=3&&!all.some((c,i)=>all.slice(i+1).some(d=>deckt(c,d,sc)))) nb.length=0;
+      // kleiner Cluster (2–3 Spiele): ab Zoom 8 nie, darunter nur, wenn sich die Teile überdecken; sonst einzeln
+      // (stärkere Überlappung gleicht der Versatz in versetze() aus)
+      if(nb.length&&all.reduce((n,c)=>n+c.n,0)<=3&&(z>=CL_KLEIN||!all.some((c,i)=>all.slice(i+1).some(d=>deckt(c,d,sc))))) nb.length=0;
       if(!nb.length){ out.push(a); continue; }
       for(const b of nb) used.add(b); let sx=0, sy=0, w=0, n=0; const leaves=[];
       for(const c of all){ const k=c.anl?1:c.w; sx+=c.x*k; sy+=c.y*k; w+=k; n+=c.n; leaves.push(...c.leaves); }
@@ -893,12 +894,35 @@ function buildClusters(){
     }
     CT.set(z,out); nodes=out;
   }
+  for(const [z,l] of CT) versetze(z,l);
   clusterReset=true;
 }
+// Marker, die sich auf einer Zoomstufe mehr als zur Hälfte überdecken (exakt oder fast übereinander), leicht versetzt
+// zeigen, damit jeder antippbar bleibt. Größere zuerst an ihren Platz, kleinere weichen im Kreis aus. Versatz in px je Ebene.
+let OFF=new Map();
+function versetze(z,list){
+  const sc=256*2**z, G=60, grid=new Map(), off=new Map(), key=(i,j)=>i+':'+j;
+  const frei=(px,py,d)=>{ const gi=Math.floor(px/G), gj=Math.floor(py/G);
+    for(let i=gi-1;i<=gi+1;i++) for(let j=gj-1;j<=gj+1;j++) for(const q of grid.get(key(i,j))||[])
+      if(Math.hypot(q.px-px,q.py-py)<(q.d+d)/4) return false;
+    return true; };
+  for(const nd of [...list].sort((a,b)=>b.n-a.n)){
+    const d=mkD(nd), x0=nd.x*sc, y0=nd.y*sc; let px=x0, py=y0;
+    if(!frei(px,py,d)) find: for(let k=1;k<=4;k++) for(let a=0;a<8;a++){ const w=(a+(k%2)*.5)*Math.PI/4, R=k*d*.5;
+      if(frei(x0+R*Math.cos(w),y0+R*Math.sin(w),d)){ px=x0+R*Math.cos(w); py=y0+R*Math.sin(w); break find; } }
+    if(px!==x0||py!==y0) off.set(nd.id,[Math.round(px-x0),Math.round(py-y0)]);
+    const k=key(Math.floor(px/G),Math.floor(py/G)); if(!grid.has(k)) grid.set(k,[]); grid.get(k).push({px,py,d});
+  }
+  OFF.set(z,off);
+}
 const ptSize=n=>Math.round(18+8*Math.log10(n));
-function makeMarker(nd,ll){
-  const d=ptSize(nd.n), cl=!!nd.cl, t=nd.n>=10000?Math.round(nd.n/1000)+'k':nd.n>=1000?(nd.n/1000).toFixed(1).replace('.',',')+'k':String(nd.n);
-  const mk=L.marker(ll||[nd.lat,nd.lon],{icon:L.divIcon({className:'',html:'<span class="pt'+(cl?' cl':'')+(nd.ung?' ung':'')+'">'+t+'</span>',iconSize:[d,d]}),
+function ptIcon(nd,o){
+  const d=ptSize(nd.n), t=nd.n>=10000?Math.round(nd.n/1000)+'k':nd.n>=1000?(nd.n/1000).toFixed(1).replace('.',',')+'k':String(nd.n);
+  return L.divIcon({className:'',html:'<span class="pt'+(nd.cl?' cl':'')+(nd.ung?' ung':'')+'">'+t+'</span>',iconSize:[d,d],iconAnchor:[d/2-(o?o[0]:0),d/2-(o?o[1]:0)]});
+}
+function makeMarker(nd,ll,o){
+  const cl=!!nd.cl;
+  const mk=L.marker(ll||[nd.lat,nd.lon],{icon:ptIcon(nd,o),
     title:nd.n+(nd.n===1?' Spiel':' Spiele')+(cl?' auf '+nd.leaves.length+' Plätzen – antippen zum Hineinzoomen':nd.leaves.length>1?' auf '+nd.leaves.length+' Plätzen der Anlage':''),keyboard:false,zIndexOffset:Math.min(nd.n,9999)*1000});   // mehr Spiele obenauf
   mk.on('click',()=>{
     if(!cl){ openPlace(nd.anl.haupt); return; }
@@ -908,7 +932,7 @@ function makeMarker(nd,ll){
     const z=Math.max(map.getBoundsZoom(bb,false,L.point(60,60)),nd.z+1);
     map.setView(bb.getCenter(),Math.min(z,18));
   });
-  mk._nd=nd; return mk;
+  mk._nd=nd; mk._o=String(o||''); return mk;
 }
 function syncMarkers(){
   if(!CT){ return; }
@@ -925,9 +949,11 @@ function syncMarkers(){
     const tgt=newOwner&&newOwner.get(mk._nd.leaves[0]);
     if(tgt&&tgt.id!==id){ moves.push(()=>{ mk.setLatLng([tgt.lat,tgt.lon]); mk.getElement()&&(mk.getElement().style.opacity='0'); }); setTimeout(()=>markers.removeLayer(mk),320); }
     else markers.removeLayer(mk); }
-  for(const [id,nd] of want){ if(shownM.has(id)) continue;
+  const offs=OFF.get(lv)||new Map();
+  for(const [id,nd] of want){ const o=offs.get(id);
+    if(shownM.has(id)){ const mk=shownM.get(id); if(mk._o!==String(o||'')){ mk.setIcon(ptIcon(nd,o)); mk._o=String(o||''); } continue; }
     const src=oldOwner&&oldOwner.get(nd.leaves[0]);
-    const mk=makeMarker(nd,src&&src.id!==id?[src.lat,src.lon]:null); mk.addTo(markers); shownM.set(id,mk);
+    const mk=makeMarker(nd,src&&src.id!==id?[src.lat,src.lon]:null,o); mk.addTo(markers); shownM.set(id,mk);
     if(src&&src.id!==id) moves.push(()=>mk.setLatLng([nd.lat,nd.lon]));
     else if(newOwner){ const el=mk.getElement(); if(el){ el.style.opacity='0'; moves.push(()=>{ el.style.opacity=''; }); } } }
   curLevel=lv;
