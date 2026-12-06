@@ -71,10 +71,12 @@ header .meta{color:rgba(255,255,255,.78);font-size:13px}
 .cnt.wide{width:24px;border-radius:9px}
 .cnt.ung{opacity:.5}
 /* Cluster beim Rauszoomen: nahe Plätze zusammengefasst, Zahl = Spiele */
-.pt{display:flex;align-items:center;justify-content:center;width:100%;height:100%;border-radius:50%;background:var(--hot);color:#fff;border:1.5px solid #fff;
+.hit{display:flex;align-items:center;justify-content:center;width:100%;height:100%;cursor:pointer}  /* unsichtbare Trefferfläche */
+.pt{display:flex;align-items:center;justify-content:center;flex:none;border-radius:50%;background:var(--hot);color:#fff;border:1.5px solid #fff;
   box-sizing:border-box;font:700 11px/1 var(--body);font-variant-numeric:tabular-nums;box-shadow:0 1px 3px rgba(0,0,0,.35);cursor:pointer}
 .pt.cl{box-shadow:0 0 0 2px var(--panel),0 0 0 4px var(--hot),0 1px 5px 3px rgba(0,0,0,.3);font-size:12px}  /* Cluster (mehrere Anlagen): Ring; Platz/Anlage: Kreis ohne Ring */
 .pt.ung{opacity:.55}
+.pt.one{border-width:2px;font-size:0}  /* ein Spiel: schlichter Punkt ohne Zahl */
 /* Auflösen/Zusammenziehen nach dem Zoom: Punkte gleiten von/zu ihrem Cluster */
 .kde-anim .leaflet-marker-pane .leaflet-marker-icon{transition:transform .3s ease-out,opacity .3s ease-out}
 #more-s{text-align:center;padding:16px}
@@ -915,23 +917,34 @@ function versetze(z,list){
   }
   OFF.set(z,off);
 }
-const ptSize=n=>Math.round(18+8*Math.log10(n));
+const ptSize=n=>n===1?14:Math.round(18+8*Math.log10(n));
+// Trefferfläche: am Handy mindestens 44 px (unsichtbarer Rand um den sichtbaren Punkt), mit Maus 32 px
+const HIT=matchMedia('(pointer:coarse)').matches?44:32, hitOf=nd=>Math.max(HIT,mkD(nd)+4);
 function ptIcon(nd,o){
-  const d=ptSize(nd.n), t=nd.n>=10000?Math.round(nd.n/1000)+'k':nd.n>=1000?(nd.n/1000).toFixed(1).replace('.',',')+'k':String(nd.n);
-  return L.divIcon({className:'',html:'<span class="pt'+(nd.cl?' cl':'')+(nd.ung?' ung':'')+'">'+t+'</span>',iconSize:[d,d],iconAnchor:[d/2-(o?o[0]:0),d/2-(o?o[1]:0)]});
+  const d=ptSize(nd.n), h=hitOf(nd), one=nd.n===1&&!nd.cl, t=one?'':nd.n>=10000?Math.round(nd.n/1000)+'k':nd.n>=1000?(nd.n/1000).toFixed(1).replace('.',',')+'k':String(nd.n);
+  return L.divIcon({className:'',html:'<span class="hit"><span class="pt'+(nd.cl?' cl':'')+(one?' one':'')+(nd.ung?' ung':'')+'" style="width:'+d+'px;height:'+d+'px">'+t+'</span></span>',
+    iconSize:[h,h],iconAnchor:[h/2-(o?o[0]:0),h/2-(o?o[1]:0)]});
+}
+// Überlappende Trefferflächen: es gewinnt der Marker, dessen Mitte dem Finger am nächsten ist (nicht der oberste)
+function naechster(cp,fallback){
+  let best=fallback, bd=Infinity;
+  for(const [,mk] of shownM){ const o=mk._o?mk._o.split(',').map(Number):[0,0], c=map.latLngToContainerPoint(mk.getLatLng());
+    const dd=Math.hypot(c.x+o[0]-cp.x,c.y+o[1]-cp.y); if(dd<=hitOf(mk._nd)/2&&dd<bd){ bd=dd; best=mk; } }
+  return best;
 }
 function makeMarker(nd,ll,o){
   const cl=!!nd.cl;
   const mk=L.marker(ll||[nd.lat,nd.lon],{icon:ptIcon(nd,o),
     title:nd.n+(nd.n===1?' Spiel':' Spiele')+(cl?' auf '+nd.leaves.length+' Plätzen – antippen zum Hineinzoomen':nd.leaves.length>1?' auf '+nd.leaves.length+' Plätzen der Anlage':''),keyboard:false,zIndexOffset:Math.min(nd.n,9999)*1000});   // mehr Spiele obenauf
-  mk.on('click',()=>{
+  mk.on('click',e=>{ const t=e&&e.containerPoint?naechster(e.containerPoint,mk):mk; if(t!==mk){ t._act(); return; } mk._act(); });
+  mk._act=()=>{
     if(!cl){ openPlace(nd.anl.haupt); return; }
     userMove();
     // genau auf die Plätze des Clusters, mindestens so nah, dass er sich teilt
     const bb=L.latLngBounds(nd.leaves.map(pi=>[P[pi][1],P[pi][2]]));
     const z=Math.max(map.getBoundsZoom(bb,false,L.point(60,60)),nd.z+1);
     map.setView(bb.getCenter(),Math.min(z,18));
-  });
+  };
   mk._nd=nd; mk._o=String(o||''); return mk;
 }
 function syncMarkers(){
