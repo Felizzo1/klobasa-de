@@ -936,7 +936,7 @@ function makeMarker(nd,ll,o){
   const cl=!!nd.cl;
   const mk=L.marker(ll||[nd.lat,nd.lon],{icon:ptIcon(nd,o),
     title:nd.n+(nd.n===1?' Spiel':' Spiele')+(cl?' auf '+nd.leaves.length+' Plätzen – antippen zum Hineinzoomen':nd.leaves.length>1?' auf '+nd.leaves.length+' Plätzen der Anlage':''),keyboard:false,zIndexOffset:Math.min(nd.n,9999)*1000});   // mehr Spiele obenauf
-  mk.on('click',e=>{ const t=e&&e.originalEvent&&e.originalEvent.clientX!=null?naechster(map.mouseEventToContainerPoint(e.originalEvent),mk):mk;   // containerPoint wäre bei Markern deren Lage, nicht der Finger if(t!==mk){ t._act(); return; } mk._act(); });
+  mk.on('click',e=>{ const t=e&&e.originalEvent&&e.originalEvent.clientX!=null?naechster(map.mouseEventToContainerPoint(e.originalEvent),mk):mk;   /* containerPoint wäre bei Markern deren Lage, nicht der Finger */ if(t!==mk){ t._act(); return; } mk._act(); });
   mk._act=()=>{
     if(!cl){ openPlace(nd.anl.haupt); return; }
     userMove();
