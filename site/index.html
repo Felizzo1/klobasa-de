@@ -66,7 +66,7 @@ header .meta{color:rgba(255,255,255,.78);font-size:13px}
 #settings h2{font:700 15px var(--display);text-transform:uppercase;letter-spacing:.4px;margin:0 0 8px}
 #settings h2+.chips{margin-bottom:14px}
 #settings .hint{margin:0}
-:root[data-theme="dark"] .leaflet-tile-pane{filter:invert(1) hue-rotate(180deg) brightness(.85) contrast(.9)}
+:root[data-theme="dark"] .leaflet-tile-pane{filter:invert(1) hue-rotate(180deg) brightness(.8) contrast(.9) saturate(.45)}  /* entsättigt: Grenzschein der OSM-Kacheln leiser */
 .cnt{display:flex;align-items:center;justify-content:center;width:18px;height:18px;border-radius:50%;background:var(--hot);border:1px solid #fff;color:#fff;font:700 11px/1 var(--body);font-variant-numeric:tabular-nums;box-sizing:border-box}
 .cnt.wide{width:24px;border-radius:9px}
 .cnt.ung{opacity:.5}
@@ -439,13 +439,28 @@ function czName(n,cup){
      .replace(/\s*[-|]\s*(?:[-|]\s*)+/g,' - ').replace(/^[\s\-|,]+|[\s\-|,]+$/g,'').trim();
   return s||n;
 }
+// CZ-Vereinsnamen: Rechtsform (a.s., z.s., s.r.o., o.s., spolek) weg; Wörter in Großbuchstaben („FK TEPLICE“,
+// „Sokol HORNÍ NĚTČICE“) in normale Schreibweise. Groß bleiben Kürzel (unter 4 Buchstaben, ohne Vokal, Ende auf FC/FK/AC/SC
+// oder drei Konsonanten: FK, TJ, ČAFC, RAFK, ZVVZ, ISMM) und römische Zahlen; Verhältniswörter (nad, pod, u …) in ganz großen Namen werden klein.
+const CZ_RF=/(?:^|[\s,]+)(?:a\.\s?s|z\.\s?s|s\.\s?r\.\s?o|o\.\s?s|spolek)\.?(?=$|[\s,"])/gi;
+const CZ_KLEIN=new Set(['nad','pod','ve','na','při','u']);
+function czTeam(n){
+  let s=n.replace(CZ_RF,'').replace(/\s+/g,' ').replace(/^[\s,\-]+|[\s,\-]+$/g,'').trim();
+  if(!s) return n;
+  const ganzGross=!/\p{Ll}/u.test(s);
+  return s.split(' ').map((w,i)=>w.split(/([\-\/])/).map(t=>{ const l=t.replace(/[^\p{L}]/gu,'');
+    if(!l||/\p{Ll}/u.test(l)) return t;
+    if(ganzGross&&i>0&&CZ_KLEIN.has(l.toLocaleLowerCase('cs'))) return t.toLocaleLowerCase('cs');
+    if(l.length<4||/^[IVXLC]+$/.test(l)||!/[AEIOUYÁÉĚÍÓÚŮÝ]/.test(l)||/(?:[FAS]C|FK|[^AEIOUYÁÉĚÍÓÚŮÝ]{3})$/.test(l)) return t;
+    const lo=t.toLocaleLowerCase('cs'), k=lo.search(/\p{L}/u); return lo.slice(0,k)+lo.charAt(k).toLocaleUpperCase('cs')+lo.slice(k+1); }).join('')).join(' ');
+}
 // fotbal.cz-Format (data.json der fotbal-Seite) in das gemeinsame Format übersetzen
 function addCZ(D){
   const ol=LAENDER.length, ok=KREISE.length, oc=C.length, ot=T.length, op=P.length;
   D.kraje.forEach((k,i)=>LAENDER.push([k,'cz'+i,'cz']));
   D.okresy.forEach(([o,k],i)=>KREISE.push([o,k>=0?k+ol:-1,'czo'+i,'cz']));
   for(const c of D.comps) C.push([czName(c[0],c[3]),c[1],c[2]||CZ_EBENE[c[0]]||0,String(c[4]),c[0],'cz',c[3]?1:0,c[4]]);
-  T.push(...D.teams);
+  T.push(...D.teams.map(czTeam));
   for(const p of D.places) P.push([p[0],p[1],p[2],p[3]>=0?p[3]+ok:-1,p[4]>=0?p[4]+ol:-1,p[5]||'',p[6]||'',
     !p[5]&&(p[7]===2||p[7]===0)?1:0,p[8]||0,'','','','','cz',p[7]||0]);
   const y=new Date(Date.now()-864e5), von=iso(y);
@@ -618,8 +633,9 @@ const tok=n=>css.getPropertyValue(n).trim();
 const tiles=!/claude|anthropic/.test(location.hostname);
 if(tiles){ L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:18,attribution:'© OpenStreetMap-Mitwirkende'}).addTo(map); }
 else map.attributionControl.addAttribution('© OpenStreetMap-Mitwirkende');  // OSM-Daten stecken auch ohne Kacheln in den Koordinaten
-const kreisStyle=()=>({color:tiles?tok('--muted'):tok('--line'),weight:1,fillColor:tok('--land'),fillOpacity:tiles?0:1});
-const landStyle=()=>({color:tok('--muted'),weight:1.6,fill:false});
+const dunkel=()=>document.documentElement.dataset.theme==='dark';   // dunkle Karte: Grenzen dezenter
+const kreisStyle=()=>({color:tiles?tok('--muted'):tok('--line'),weight:dunkel()?.7:1,opacity:dunkel()?.45:1,fillColor:tok('--land'),fillOpacity:tiles?0:1});
+const landStyle=()=>({color:tok('--muted'),weight:dunkel()?1.2:1.6,opacity:dunkel()?.6:1,fill:false});
 const landLayer=L.geoJSON(landGeo,{style:landStyle(),interactive:false}).addTo(map);
 // Kreisgrenzen erst laden, wenn ein Land gewählt ist (sonst wären es 1,7 MB für ganz Deutschland)
 const kreisLayers=new Map(); const labels=L.layerGroup();
@@ -824,10 +840,11 @@ function appendRows(){
   L1.insertAdjacentHTML('beforeend',h);
   if(shown<RV.length){ L1.insertAdjacentHTML('beforeend','<p class="hint" id="more-s">'+(RV.length-shown).toLocaleString('de-DE')+' weitere, werden beim Scrollen geladen …</p>'); moreIO.observe($('#more-s')); }
 }
-$('#list').onclick=ev=>{ const el=ev.target.closest('.m'); if(!el||ev.target.closest('a')) return; const pi=+el.dataset.p; if(pi<0||P[pi][1]==null) return; pendingFit=null; if(matchMedia('(max-width:820px)').matches) setView('map'); map.setView([P[pi][1],P[pi][2]],Math.max(map.getZoom(),12)); openPlace(pi); };
+$('#list').onclick=ev=>{ const el=ev.target.closest('.m'); if(!el||ev.target.closest('a')) return; const pi=+el.dataset.p; if(pi<0||P[pi][1]==null) return; pendingFit=null; if(matchMedia('(max-width:820px)').matches) setView('map'); progMove(); map.setView([P[pi][1],P[pi][2]],Math.max(map.getZoom(),12)); openPlace(pi); };
 // Karte: hierarchische Cluster (Prinzip Supercluster). Einmal je Datenstand gebaut: Ebene z entsteht aus Ebene z+1, daher
 // zerfällt ein Cluster beim Hineinzoomen genau in seine Teile. Gebündelt wird bis Zoom 10 (etwa Landkreis), ab 11 jeder Platz
-// einzeln. Lage = Schwerpunkt der Plätze, Zahl = Spiele, eine Farbe für alles, Größe nach Zahl der Spiele.
+// einzeln. Gebündelt wird nur innerhalb eines Bundeslands bzw. Kraj (sonst verschwinden z. B. sächsische Plätze
+// in Clustern um Berlin oder Magdeburg). Lage = Schwerpunkt der Plätze, Zahl = Spiele, eine Farbe für alles, Größe nach Zahl der Spiele.
 const CL_MAX=10, CL_MIN=3, CL_R=56;
 const lngX=l=>l/360+.5, latY=l=>{ const s=Math.sin(l*Math.PI/180); return Math.min(1,Math.max(0,.5-.25*Math.log((1+s)/(1-s))/Math.PI)); };
 const xLng=x=>(x-.5)*360, yLat=y=>360*Math.atan(Math.exp((180-y*360)*Math.PI/180))/Math.PI-90;
@@ -835,7 +852,7 @@ let CT=null, curLevel=null, clusterReset=true; const shownM=new Map();
 function buildClusters(){
   let nodes=[], id=0;
   for(const [,ms] of byPlace){ const pi=ms[0][5], p=P[pi];
-    nodes.push({id:id++,x:lngX(p[2]),y:latY(p[1]),lat:p[1],lon:p[2],n:ms.length,leaves:[pi],z:99,ung:!!p[7]}); }
+    nodes.push({id:id++,x:lngX(p[2]),y:latY(p[1]),lat:p[1],lon:p[2],n:ms.length,leaves:[pi],z:99,ung:!!p[7],reg:p[4]}); }
   nodes.sort((a,b)=>b.n-a.n);   // große Plätze zuerst als Kern
   CT=new Map([[CL_MAX+1,nodes]]);
   for(let z=CL_MAX; z>=CL_MIN; z--){
@@ -846,12 +863,12 @@ function buildClusters(){
       if(used.has(a)) continue; used.add(a);
       const gi=Math.floor(a.x/r), gj=Math.floor(a.y/r), nb=[];
       for(let i=gi-1;i<=gi+1;i++) for(let j=gj-1;j<=gj+1;j++) for(const b of grid.get(key(i,j))||[])
-        if(!used.has(b)&&(b.x-a.x)**2+(b.y-a.y)**2<=r*r){ nb.push(b); used.add(b); }
+        if(!used.has(b)&&b.reg===a.reg&&(b.x-a.x)**2+(b.y-a.y)**2<=r*r){ nb.push(b); used.add(b); }
       if(!nb.length){ out.push(a); continue; }
       const all=[a,...nb]; let sx=0, sy=0, w=0, n=0; const leaves=[];
       for(const c of all){ const k=c.leaves.length; sx+=c.x*k; sy+=c.y*k; w+=k; n+=c.n; leaves.push(...c.leaves); }
       const x=sx/w, y=sy/w;
-      out.push({id:id++,x,y,lat:yLat(y),lon:xLng(x),n,leaves,z,ung:false});
+      out.push({id:id++,x,y,lat:yLat(y),lon:xLng(x),n,leaves,z,ung:false,reg:a.reg});
     }
     CT.set(z,out); nodes=out;
   }
@@ -864,6 +881,7 @@ function makeMarker(nd,ll){
     title:nd.n+(nd.n===1?' Spiel':' Spiele')+(cl?' an '+nd.leaves.length+' Plätzen – antippen zum Hineinzoomen':''),keyboard:false,zIndexOffset:Math.min(nd.n,9999)*1000});   // mehr Spiele obenauf
   mk.on('click',()=>{
     if(!cl){ openPlace(nd.leaves[0]); return; }
+    userMove();
     // genau auf die Plätze des Clusters, mindestens so nah, dass er sich teilt
     const bb=L.latLngBounds(nd.leaves.map(pi=>[P[pi][1],P[pi][2]]));
     const z=Math.max(map.getBoundsZoom(bb,false,L.point(60,60)),nd.z+1);
@@ -899,8 +917,18 @@ function syncMarkers(){
 map.on('zoomstart',()=>{ map.getPane('markerPane').style.visibility='hidden'; });
 map.on('zoomend',()=>{ map.getPane('markerPane').style.visibility=''; if(mapVisible()) syncMarkers(); });
 // Kartenausschnitt geändert: Liste und Karte nachziehen, fehlende Länderpakete nachladen; Ausschnitt merken
-let mvT=null;
-map.on('moveend',()=>{ if(!mapVisible()) return; clearTimeout(mvT); mvT=setTimeout(()=>{ viewBounds=map.getBounds();
+// Vom Programm verschobene Karte (Popup schiebt sich ins Bild, Sprung aus der Liste) ändert den Listenfilter nicht.
+// Nutzereingaben (Ziehen, Mausrad, Zwei-Finger-Zoom, Doppelklick, Zoomknöpfe, Cluster antippen) heben das sofort auf.
+let mvT=null, progBis=0;
+const progMove=()=>{ progBis=Date.now()+1500; }, userMove=()=>{ progBis=0; };
+map.on('autopanstart',progMove); map.on('dragstart',userMove);
+{ const c=map.getContainer(); c.addEventListener('wheel',userMove,{passive:true}); c.addEventListener('dblclick',userMove);
+  c.addEventListener('touchstart',e=>{ if(e.touches.length>1) userMove(); },{passive:true});
+  c.addEventListener('keydown',e=>{ if(/^(Arrow|\+|-|=)/.test(e.key)) userMove(); });
+  if(map.zoomControl) map.zoomControl.getContainer().addEventListener('click',userMove); }
+map.on('moveend',()=>{ if(!mapVisible()) return;
+  if(Date.now()<progBis){ syncMarkers(); return; }   // nur Punkte nachziehen, Liste bleibt
+  clearTimeout(mvT); mvT=setTimeout(()=>{ viewBounds=map.getBounds();
   const c=map.getCenter(), bb=viewBounds; lsSet('kde-karte',JSON.stringify({c:[c.lat,c.lng],z:map.getZoom(),b:[[bb.getSouth(),bb.getWest()],[bb.getNorth(),bb.getEast()]]}));
   if(missingPacks()) render(); else drawView(); },120); });
 function openPlace(pi){
