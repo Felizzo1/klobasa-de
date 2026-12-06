@@ -918,8 +918,8 @@ function versetze(z,list){
   OFF.set(z,off);
 }
 const ptSize=n=>n===1?14:Math.round(18+8*Math.log10(n));
-// Trefferfläche: am Handy mindestens 44 px (unsichtbarer Rand um den sichtbaren Punkt), mit Maus 32 px
-const HIT=matchMedia('(pointer:coarse)').matches?44:32, hitOf=nd=>Math.max(HIT,mkD(nd)+4);
+// Trefferfläche: am Handy/schmalen Bildschirm mindestens 44 px (unsichtbarer Rand um den Punkt), sonst 32 px
+const HIT=matchMedia('(pointer:coarse),(max-width:820px)').matches?44:32, hitOf=nd=>Math.max(HIT,mkD(nd)+4);
 function ptIcon(nd,o){
   const d=ptSize(nd.n), h=hitOf(nd), one=nd.n===1&&!nd.cl, t=one?'':nd.n>=10000?Math.round(nd.n/1000)+'k':nd.n>=1000?(nd.n/1000).toFixed(1).replace('.',',')+'k':String(nd.n);
   return L.divIcon({className:'',html:'<span class="hit"><span class="pt'+(nd.cl?' cl':'')+(one?' one':'')+(nd.ung?' ung':'')+'" style="width:'+d+'px;height:'+d+'px">'+t+'</span></span>',
