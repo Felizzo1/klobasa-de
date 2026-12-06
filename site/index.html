@@ -787,6 +787,7 @@ async function render(fit){
   RA=base.filter(([m])=>inTime(m)).sort((a,b)=>{ const da=a[0][1].slice(0,10), db=b[0][1].slice(0,10); return da<db?-1:da>db?1:(a[2]-b[2])||(a[0][1]<b[0][1]?-1:a[0][1]>b[0][1]?1:0); });
   byPlace=new Map();
   for(const [m] of RA){ if(m[5]<0||P[m[5]][1]==null) continue; const k=pk(m[5]); if(!byPlace.has(k)) byPlace.set(k,[]); byPlace.get(k).push(m); }
+  buildAnlagen();
   buildClusters();
   const hot=tok('--hot');
   if(circle){circle.remove(); circle=null;}
@@ -842,21 +843,34 @@ function appendRows(){
 }
 $('#list').onclick=ev=>{ const el=ev.target.closest('.m'); if(!el||ev.target.closest('a')) return; const pi=+el.dataset.p; if(pi<0||P[pi][1]==null) return; pendingFit=null; if(matchMedia('(max-width:820px)').matches) setView('map'); progMove(); map.setView([P[pi][1],P[pi][2]],Math.max(map.getZoom(),12)); openPlace(pi); };
 // Karte: hierarchische Cluster (Prinzip Supercluster). Einmal je Datenstand gebaut: Ebene z entsteht aus Ebene z+1, daher
-// zerfällt ein Cluster beim Hineinzoomen genau in seine Teile. Gebündelt wird bis Zoom 10 (etwa Landkreis), ab 11 jeder Platz
-// einzeln. Gebündelt wird nur innerhalb eines Bundeslands bzw. Kraj (sonst verschwinden z. B. sächsische Plätze
+// zerfällt ein Cluster beim Hineinzoomen genau in seine Teile. Gebündelt wird bis Zoom 11 (Radius 50/35/20 px, siehe clR),
+// ab 12 jede Anlage einzeln. Gebündelt wird nur innerhalb eines Bundeslands bzw. Kraj (sonst verschwinden z. B. sächsische Plätze
 // in Clustern um Berlin oder Magdeburg). Lage = Schwerpunkt der Plätze, Zahl = Spiele, eine Farbe für alles, Größe nach Zahl der Spiele.
-const CL_MAX=10, CL_MIN=3, CL_R=56;
+// Anlage = Plätze mit derselben Adresse (und höchstens 500 m auseinander) bzw. denselben Koordinaten: ein Marker mit der
+// Zahl aller Spiele dort, kein Cluster; das Popup listet alle Spiele der Anlage.
+let ANL=[], anlOf=new Map();
+function buildAnlagen(){
+  ANL=[]; anlOf=new Map(); const byAdr=new Map();
+  for(const [k,ms] of byPlace){ const pi=ms[0][5], p=P[pi], adr=p[9]?p[13]+'|'+p[9]:'';
+    let a=adr&&(byAdr.get(adr)||[]).find(a=>{ const q=P[a.pis[0]]; return Math.hypot((q[1]-p[1])*111,(q[2]-p[2])*70)<=.5; });
+    if(!a){ a={pis:[],ms:[]}; ANL.push(a); if(adr){ if(!byAdr.has(adr)) byAdr.set(adr,[]); byAdr.get(adr).push(a); } }
+    a.pis.push(pi); anlOf.set(k,a); }
+  for(const [m] of RA){ if(m[5]<0||P[m[5]][1]==null) continue; anlOf.get(pk(m[5])).ms.push(m); }   // Reihenfolge wie in der Liste
+  for(const a of ANL){ const cnt=pi=>byPlace.get(pk(pi)).length; a.pis.sort((x,y)=>cnt(y)-cnt(x)); a.haupt=a.pis[0]; }   // Lage = Platz mit den meisten Spielen
+}
+// Clusterradius in Pixeln je Zoomstufe; ab CL_MAX+1 (Zoom 12) keine Cluster mehr, nur Anlagen
+const CL_MAX=11, CL_MIN=3, clR=z=>z<=7?50:z<=9?35:20;
 const lngX=l=>l/360+.5, latY=l=>{ const s=Math.sin(l*Math.PI/180); return Math.min(1,Math.max(0,.5-.25*Math.log((1+s)/(1-s))/Math.PI)); };
 const xLng=x=>(x-.5)*360, yLat=y=>360*Math.atan(Math.exp((180-y*360)*Math.PI/180))/Math.PI-90;
 let CT=null, curLevel=null, clusterReset=true; const shownM=new Map();
 function buildClusters(){
   let nodes=[], id=0;
-  for(const [,ms] of byPlace){ const pi=ms[0][5], p=P[pi];
-    nodes.push({id:id++,x:lngX(p[2]),y:latY(p[1]),lat:p[1],lon:p[2],n:ms.length,leaves:[pi],z:99,ung:!!p[7],reg:p[4]}); }
+  for(const a of ANL){ const p=P[a.haupt];
+    nodes.push({id:id++,x:lngX(p[2]),y:latY(p[1]),lat:p[1],lon:p[2],n:a.ms.length,leaves:a.pis,anl:a,z:99,ung:a.pis.every(pi=>P[pi][7]),reg:p[4]}); }
   nodes.sort((a,b)=>b.n-a.n);   // große Plätze zuerst als Kern
   CT=new Map([[CL_MAX+1,nodes]]);
   for(let z=CL_MAX; z>=CL_MIN; z--){
-    const r=CL_R/(256*2**z), grid=new Map(), key=(i,j)=>i+':'+j;
+    const r=clR(z)/(256*2**z), grid=new Map(), key=(i,j)=>i+':'+j;
     for(const nd of nodes){ const k=key(Math.floor(nd.x/r),Math.floor(nd.y/r)); if(!grid.has(k)) grid.set(k,[]); grid.get(k).push(nd); }
     const used=new Set(), out=[];
     for(const a of nodes){
@@ -866,9 +880,9 @@ function buildClusters(){
         if(!used.has(b)&&b.reg===a.reg&&(b.x-a.x)**2+(b.y-a.y)**2<=r*r){ nb.push(b); used.add(b); }
       if(!nb.length){ out.push(a); continue; }
       const all=[a,...nb]; let sx=0, sy=0, w=0, n=0; const leaves=[];
-      for(const c of all){ const k=c.leaves.length; sx+=c.x*k; sy+=c.y*k; w+=k; n+=c.n; leaves.push(...c.leaves); }
+      for(const c of all){ const k=c.anl?1:c.w; sx+=c.x*k; sy+=c.y*k; w+=k; n+=c.n; leaves.push(...c.leaves); }
       const x=sx/w, y=sy/w;
-      out.push({id:id++,x,y,lat:yLat(y),lon:xLng(x),n,leaves,z,ung:false,reg:a.reg});
+      out.push({id:id++,x,y,lat:yLat(y),lon:xLng(x),n,leaves,z,ung:false,reg:a.reg,cl:true,w});
     }
     CT.set(z,out); nodes=out;
   }
@@ -876,11 +890,11 @@ function buildClusters(){
 }
 const ptSize=n=>Math.round(18+8*Math.log10(n));
 function makeMarker(nd,ll){
-  const d=ptSize(nd.n), cl=nd.leaves.length>1, t=nd.n>=10000?Math.round(nd.n/1000)+'k':nd.n>=1000?(nd.n/1000).toFixed(1).replace('.',',')+'k':String(nd.n);
+  const d=ptSize(nd.n), cl=!!nd.cl, t=nd.n>=10000?Math.round(nd.n/1000)+'k':nd.n>=1000?(nd.n/1000).toFixed(1).replace('.',',')+'k':String(nd.n);
   const mk=L.marker(ll||[nd.lat,nd.lon],{icon:L.divIcon({className:'',html:'<span class="pt'+(cl?' cl':'')+(nd.ung?' ung':'')+'">'+t+'</span>',iconSize:[d,d]}),
-    title:nd.n+(nd.n===1?' Spiel':' Spiele')+(cl?' an '+nd.leaves.length+' Plätzen – antippen zum Hineinzoomen':''),keyboard:false,zIndexOffset:Math.min(nd.n,9999)*1000});   // mehr Spiele obenauf
+    title:nd.n+(nd.n===1?' Spiel':' Spiele')+(cl?' – antippen zum Hineinzoomen':nd.leaves.length>1?' auf '+nd.leaves.length+' Plätzen der Anlage':''),keyboard:false,zIndexOffset:Math.min(nd.n,9999)*1000});   // mehr Spiele obenauf
   mk.on('click',()=>{
-    if(!cl){ openPlace(nd.leaves[0]); return; }
+    if(!cl){ openPlace(nd.anl.haupt); return; }
     userMove();
     // genau auf die Plätze des Clusters, mindestens so nah, dass er sich teilt
     const bb=L.latLngBounds(nd.leaves.map(pi=>[P[pi][1],P[pi][2]]));
@@ -931,12 +945,12 @@ map.on('moveend',()=>{ if(!mapVisible()) return;
   clearTimeout(mvT); mvT=setTimeout(()=>{ viewBounds=map.getBounds();
   const c=map.getCenter(), bb=viewBounds; lsSet('kde-karte',JSON.stringify({c:[c.lat,c.lng],z:map.getZoom(),b:[[bb.getSouth(),bb.getWest()],[bb.getNorth(),bb.getEast()]]}));
   if(missingPacks()) render(); else drawView(); },120); });
-function openPlace(pi){
-  const p=P[pi], ms=byPlace.get(pk(pi))||[];
+function openPlace(pi0){
+  const a=anlOf.get(pk(pi0)), pi=a?a.haupt:pi0, p=P[pi], ms=a?a.ms:[], viele=a&&a.pis.length>1;
   const info=[p[9]?esc(p[9]):'', BELAG[p[8]]||'', p[3]>=0?esc(KREISE[p[3]][0]):''].filter(Boolean).join(' · ');
   const html='<div class="popup"><h3>'+esc(p[13]==='cz'?(p[6]||p[0]):p[0])+'</h3><div class="hint">'+info+'</div>'+((p[7]||p[13]==='cz')&&tags([0,'',0,0,0,0,'',0,''],p)?'<p class="hint">'+tags([0,'',0,0,0,0,'',0,''],p)+'</p>':'')+
     '<div class="hint">'+[ms.length?epLinks(p,T[ms[0][2]]).replace(/<\/a><a/g,'</a> · <a'):'', gmLink(p)].filter(Boolean).join(' · ')+'</div><ul>'+
-    ms.slice(0,30).map(m=>{const c=C[m[0]]; return '<li><b>'+new Date(m[1].slice(0,10)+'T12:00').toLocaleDateString('de-DE',{weekday:'short',day:'numeric',month:'numeric'})+' '+tkey(m)+'</b> '+esc(T[m[2]])+' – '+esc(T[m[3]])+(m[4]?' <span class="tag">'+STAT[m[4]]+'</span>':'')+(m[7]?' <span class="tag soft">Ort geschätzt</span>':'')+(running(m)?' <span class="tag live">läuft</span>':'')+'<br><span class="hint">'+(c[2]?'Ebene '+c[2]+' · ':'')+esc(c[0])+' · '+mLink(m)+'</span></li>';}).join('')+(ms.length>30?'<li>… und '+(ms.length-30)+' weitere</li>':'')+'</ul></div>';
+    ms.slice(0,30).map(m=>{const c=C[m[0]]; return '<li><b>'+new Date(m[1].slice(0,10)+'T12:00').toLocaleDateString('de-DE',{weekday:'short',day:'numeric',month:'numeric'})+' '+tkey(m)+'</b> '+esc(T[m[2]])+' – '+esc(T[m[3]])+(m[4]?' <span class="tag">'+STAT[m[4]]+'</span>':'')+(m[7]?' <span class="tag soft">Ort geschätzt</span>':'')+(running(m)?' <span class="tag live">läuft</span>':'')+'<br><span class="hint">'+(viele?esc(P[m[5]][0])+' · ':'')+(c[2]?'Ebene '+c[2]+' · ':'')+esc(c[0])+' · '+mLink(m)+'</span></li>';}).join('')+(ms.length>30?'<li>… und '+(ms.length-30)+' weitere</li>':'')+'</ul></div>';
   L.popup({maxWidth:320}).setLatLng([p[1],p[2]]).setContent(html).openOn(map);
 }
 
