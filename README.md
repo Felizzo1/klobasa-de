@@ -14,7 +14,7 @@ Meldungen (ntfy): jeder Projektdienst hat `OnFailure=klobasa-de-fehler@%n.servic
 - `scripts/osm_extract.sh`, `scripts/osm_reduce.py` – OSM-Auszug (Plätze, Straßen, PLZ, Orte, Gemeinden) für venues.py
 - `scripts/venues.py` – Spielstätten verorten, Europlan zuordnen (Ortsregel, Anlage-Link)
 - `scripts/grenzen.py` – Länder-/Kreisgrenzen aus BKG VG250 für die Seite
-- `scripts/ligaebenen_entwurf.py` – Entwurf für `data/ligaebenen.json` (von Felix zu prüfen)
+- `scripts/ligaebenen_entwurf.py` – Entwurf der Ligaebenen nach `~/klobasa-de-data/ligaebenen_entwurf.json` (ungeprüft, außerhalb des Repos); `data/ligaebenen.json` enthält nur geprüfte Einträge, wird nur von Hand gepflegt und geht vor
 - `scripts/preprocess.py` – Datenpakete je Bundesland (6 Wochen / Rest), verschlüsselt mit `fczcrypt.py`
 - `scripts/deploy.sh` – Seite bauen (`--lokal` Klartext zum Testen), `--push` auf gh-pages (verwaister Zweig)
 - `scripts/phase0.py` – Erreichbarkeitstest

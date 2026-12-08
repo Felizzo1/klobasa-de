@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Entwurf für data/ligaebenen.json: (Mandant, Mannschaftsart, Gebiet, Spielklasse) -> Ligaebene 1..13.
+"""Entwurf der Ligaebenen: (Mandant, Mannschaftsart, Gebiet, Spielklasse) -> Ligaebene 1..13.
 
   .venv/bin/python scripts/ligaebenen_entwurf.py [--mandant 02,43] [--schreiben] [--vergleich]
 
@@ -10,7 +10,10 @@ Vorschlag Herren (aus den Europlan-Stufen):
   sonst die Kette (Verband -> Bezirk -> Kreis) unterhalb der bekannten Stufen; sie beginnt bei 6, bei 5, wenn die oberste
   Verbandsliga eine Oberliga ist. Kleinfeld-, 7er- und 9er-Staffeln bekommen keine Ligaebene.
 Frauen (Europlan führt keine Frauenligen): Bundesliga 1, 2. Bundesliga 2, Regionalliga 3, dann die Kette ab 4.
-Vorhandene Einträge mit "geprueft": true bleiben unverändert. Staffelnamen stehen nur in der Prüfliste außerhalb des Repos.
+Ablage: Geprüfte Einträge stehen im Repo in data/ligaebenen.json (nur von Hand gepflegt, dieses Skript schreibt sie nie).
+Der Entwurf (alle ungeprüften Einträge) liegt außerhalb des Repos in ~/klobasa-de-data/ligaebenen_entwurf.json;
+preprocess.py nimmt die geprüfte Stufe, sonst die aus dem Entwurf. Prüfen = Eintrag mit "geprueft": true ins Repo übernehmen.
+Geprüfte Einträge bleiben unverändert. Staffelnamen stehen nur in der Prüfliste außerhalb des Repos.
 --vergleich: geprüfte Einträge neu berechnen und Abweichungen zeigen (Test der Regel), nichts schreiben.
 """
 import json, os, re, sqlite3, sys
@@ -24,7 +27,8 @@ ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')
 DATA = os.path.expanduser('~/klobasa-de-data')
 DB = os.environ.get('KLOBASA_DB') or os.path.join(DATA, 'klobasa.sqlite')
 EP_PATH = os.path.join(DATA, 'europlan', 'europlan_de.json')
-OUT = os.path.join(ROOT, 'data', 'ligaebenen.json')
+GEPRUEFT = os.path.join(ROOT, 'data', 'ligaebenen.json')   # nur lesen
+OUT = os.path.join(DATA, 'ligaebenen_entwurf.json')
 PRUEF = os.path.join(DATA, 'ligaebenen_pruefliste.tsv')
 
 # Reihenfolge der Spielklassennamen (oben -> unten), für Kette und Rückfall
@@ -150,9 +154,10 @@ def main():
                 if vals: unten[e] = max(unten.get(e, 0), max(vals))
 
     alt = {}
-    if os.path.exists(OUT):
-        for e in json.load(open(OUT, encoding='utf-8'))['eintraege']:
-            alt[(e['mandant'], e['art'], e['gebiet'], e['spielklasse'])] = e
+    for pfad in (OUT, GEPRUEFT):   # geprüfte Einträge zuletzt: sie gewinnen
+        if os.path.exists(pfad):
+            for e in json.load(open(pfad, encoding='utf-8'))['eintraege']:
+                alt[(e['mandant'], e['art'], e['gebiet'], e['spielklasse'])] = e
     out = []; namen = {}
     for k, ss in sorted(grp.items(), key=lambda kv: (kv[0][0], kv[0][1], ebene(kv[0][2], ''), kv[0][2], rang(kv[0][3]))):
         namen[k] = ' / '.join(s[6] for s in ss)
@@ -179,9 +184,12 @@ def main():
               f"{e['gebiet'][:28]:28} {e['spielklasse'][:22]:22} {e['grund']}")
     if '--schreiben' in sys.argv:
         out.sort(key=lambda e: (e['mandant'], e['art'], ebene(e['gebiet'], ''), e['gebiet'], rang(e['spielklasse'])))
-        json.dump({'hinweis': 'Ligaebene je (Mandant, Mannschaftsart, Gebiet, Spielklasse). Entwurf aus scripts/ligaebenen_entwurf.py; '
-                              'geprueft=true schützt einen Eintrag vor dem Überschreiben.', 'eintraege': out},
-                  open(OUT, 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
+        tmp = OUT + '.tmp'
+        json.dump({'hinweis': 'Ungeprüfter Entwurf der Ligaebenen aus scripts/ligaebenen_entwurf.py (außerhalb des Repos). '
+                              'Geprüfte Einträge stehen im Repo in data/ligaebenen.json und gehen vor.',
+                   'eintraege': [e for e in out if not e.get('geprueft')]},
+                  open(tmp, 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
+        os.replace(tmp, OUT)
         # Prüfliste mit Staffelnamen (fussball.de-Daten) und Europlan-Liga nur außerhalb des Repos
         with open(PRUEF, 'w', encoding='utf-8') as f:
             f.write('verband\tart\tstufe\tgeprueft\tgebiet\tspielklasse\tgrund\tstaffeln (Europlan-Liga)\n')
@@ -191,7 +199,8 @@ def main():
                                  for s in grp.get(k, []))
                 f.write(f"{e['verband']}\t{e['art']}\t{e['stufe']}\t{'ja' if e['geprueft'] else ''}\t{e['gebiet']}\t"
                         f"{e['spielklasse']}\t{e['grund']}\t{det}\n")
-        print('geschrieben:', OUT, len(out), 'Einträge; Prüfliste:', PRUEF)
+        print('geschrieben:', OUT, sum(not e.get('geprueft') for e in out), 'ungeprüfte Einträge (geprüfte im Repo:',
+              sum(bool(e.get('geprueft')) for e in out), '); Prüfliste:', PRUEF)
 
 if __name__ == '__main__':
     main()

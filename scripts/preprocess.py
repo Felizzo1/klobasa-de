@@ -147,9 +147,13 @@ def main():
     tree = shapely.STRtree([shape(k['geom']) for k in G['kreise']])
 
     # ---- Ligaebenen
+    # Entwurf (außerhalb des Repos, ungeprüft) zuerst, dann die geprüften Einträge aus dem Repo: geprüft gewinnt
     lv = {}
-    for e in json.load(open(os.path.join(ROOT, 'data', 'ligaebenen.json'), encoding='utf-8'))['eintraege']:
-        lv[(e['mandant'], e['art'], e['gebiet'], e['spielklasse'])] = e['stufe'] or 0
+    for pfad in (os.path.join(DATA, 'ligaebenen_entwurf.json'), os.path.join(ROOT, 'data', 'ligaebenen.json')):
+        if not os.path.exists(pfad):
+            continue
+        for e in json.load(open(pfad, encoding='utf-8'))['eintraege']:
+            lv[(e['mandant'], e['art'], e['gebiet'], e['spielklasse'])] = e['stufe'] or 0
 
     # ---- Europlan
     ep = {s['id']: s for s in json.load(open(os.path.join(DATA, 'europlan', 'europlan_de.json'), encoding='utf-8'))['stadiums']}

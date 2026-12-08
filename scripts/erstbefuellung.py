@@ -8,7 +8,7 @@
   .venv/bin/python -I scripts/erstbefuellung.py --neu 03                   Verband in der nächsten Nacht neu befüllen
 
 Je Verband (kleine zuerst): crawl.py (Menü, Spielpläne, Druckansicht, Vereinsspielpläne) -> venues.py ->
-ligaebenen_entwurf.py (Entwurf aus Europlan-Stufen, geprüfte Einträge bleiben). Die Verbände werden der Reihe nach
+ligaebenen_entwurf.py (Entwurf aus Europlan-Stufen nach ~/klobasa-de-data, das Repo bleibt unverändert). Die Verbände werden der Reihe nach
 abgearbeitet; ein neuer Verband beginnt nur zwischen 22:00 und --start-bis (07:00), der laufende wird danach sauber zu
 Ende gebracht, die nächste Nacht macht mit dem folgenden weiter.
 Vorrang: Der tägliche Lauf (01:30) hält vorrang.lock. crawl.py/venues.py laufen mit --nachgeben, sichern dann ihren Stand
