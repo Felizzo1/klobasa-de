@@ -12,6 +12,13 @@ Reihenfolge:
      liegt ein Fußballplatz bis 300 m um den Treffer, gilt dieser
   5. Europlan über Entfernung (300 m) für alles mit Koordinaten aus 3 oder 4
   6. Rückfall, als ungefähr markiert: Straßenmitte aus OSM, sonst PLZ-Mittelpunkt
+  5b. Belagprüfung (nur Belag von fussball.de, nicht bei Handkorrektur): Hat der Europlan-Platz sicher den anderen
+     Belag (Name/Link-Slug „Kunstrasen“, „KR“ …, sonst OSM-surface bis 40 m um den Punkt) – bei fussball.de-Kunstrasen
+     auch, wenn sein Belag unbekannt ist –, dann
+       A: Europlan-Platz derselben Anlage (unter 250 m) mit passendem Belag, an dem derselbe Verein oder gar kein Verein
+          eingetragen ist (nicht, wenn dort nur ein anderer Verein steht) -> dieser Platz
+       B: sonst OSM-Fußballplatz mit passendem Belag unter 250 m -> Pin dorthin, Link „Europlan (Anlage)“
+       C: sonst, nur wenn der Europlan-Belag sicher widerspricht: Pin bleibt, Link wird „Europlan (Anlage)“
   7. Kein eigener Europlan-Platz, aber einer derselben Anlage (unter 250 m, genaue Koordinaten, Ortsregel):
      europlan_anlage_id, auf der Seite als eigener Link „Europlan (Anlage)“, getrennt vom Platz-Link
 Ortsregel: Nennt die Spielstätte einen Ort und Europlan einen anderen, ist es kein Treffer (A); nennt nur Europlan einen
@@ -20,6 +27,7 @@ Ortsregel: Nennt die Spielstätte einen Ort und Europlan einen anderen, ist es k
   Verworfene Treffer: ~/klobasa-de-data/logs/ortsregel_<Zeitstempel>.tsv (je Lauf eine neue Datei)
 Belag: fussball.de (Text/Platzart) zuerst, sonst OSM-surface.
 --neu-versuchen: Spielstätten ohne Europlan-ID noch einmal bearbeiten (z. B. nach neuem Europlan-Abruf).
+--belag-pruefen: nur Schritt 5b auf die gespeicherten Europlan-Zuordnungen anwenden (sonst nichts neu berechnen).
 OSM-Daten © OpenStreetMap-Mitwirkende (ODbL), Nominatim © OpenStreetMap-Mitwirkende.
 """
 import argparse, json, os, re, sqlite3, sys, time
@@ -110,6 +118,7 @@ def main():
     ap.add_argument('--nur', help='nur Spielstätten, deren Schlüssel diesen Text enthält (Diagnose, gibt Zwischenschritte aus)')
     ap.add_argument('--alle', action='store_true', help='alle Spielstätten neu bearbeiten (z. B. nach neuem OSM-Straßenindex)')
     ap.add_argument('--ohne-nominatim', action='store_true')
+    ap.add_argument('--belag-pruefen', action='store_true', help='nur Schritt 5b auf gespeicherte Europlan-Zuordnungen anwenden')
     ap.add_argument('--europlan', default=EP_PATH)
     ap.add_argument('--trocken', action='store_true', help='nichts speichern (Test)')
     ap.add_argument('--ende', help='Zeitgrenze HH:MM: danach keine weiteren Spielstätten, Rest im nächsten Lauf (Code 3)')
@@ -184,9 +193,11 @@ def main():
             manual[venue_key(e['spielstaette'])] = e
 
     # ---- zu bearbeitende Spielstätten
-    cond = '1=1' if a.alle or a.nur else 'bearbeitet IS NULL' + (' OR europlan_id IS NULL' if a.neu_versuchen else '')
-    venues = [dict(zip(('key', 'raw', 'name', 'strasse', 'plz', 'ort', 'belag', 'platzart'), r)) for r in
-              c.execute(f'SELECT schluessel, rohtext, name, strasse, plz, ort, belag, platzart FROM spielstaetten WHERE {cond}')]
+    cond = "europlan_id IS NOT NULL AND belag_quelle='fussball.de'" if a.belag_pruefen else '1=1' if a.alle or a.nur else 'bearbeitet IS NULL' + (' OR europlan_id IS NULL' if a.neu_versuchen else '')
+    venues = [dict(zip(('key', 'raw', 'name', 'strasse', 'plz', 'ort', 'belag', 'platzart', 'bq', 'alt'), r[:9] + (r[9:],))) for r in
+              c.execute(f'''SELECT schluessel, rohtext, name, strasse, plz, ort, belag, platzart, belag_quelle,
+                                   lat, lon, koord_herkunft, europlan_id, zuordnung_herkunft, osm_id, europlan_anlage_id
+                            FROM spielstaetten WHERE {cond}''')]
     if a.nur:
         venues = [v for v in venues if a.nur.lower() in v['key']]
     # Ortsregel: Nennt der Europlan-Name einen Ort (Wort, das Ort einer Spielstätte ist, z. B. „Beilrode“), der weder in
@@ -453,6 +464,56 @@ def main():
         if not pick and (len(near) == 1 or near[1][0] - near[0][0] > 0.15): pick = near[0][1]
         return pick
 
+    ep_belag_cache = {}
+    def ep_belag(s):
+        """Belag eines Europlan-Platzes: Name oder Link-Slug („jahnsportplatz-kr“), sonst OSM-Fußballplatz bis 40 m. None = unbekannt."""
+        if s['id'] not in ep_belag_cache:
+            b = None
+            if is_art(s['name']) or is_art(s['href'].split('/')[0].replace('-', ' ')):
+                b = 'kunstrasen'
+            else:
+                n = [p for _, p in pgrid.near(s['lat'], s['lon'], 0.04)
+                     if osm_belag(p['surface']) and (not p['sport'] or 'soccer' in p['sport'])]
+                if n: b = osm_belag(n[0]['surface'])
+            ep_belag_cache[s['id']] = b
+        return ep_belag_cache[s['id']]
+
+    def ep_vereine(s):
+        return {club_key(cl) for cl in s['clubs'] if not cl.lower().startswith('ehemals')} - {None, ''}
+
+    def belag_pruefung(v):
+        """Schritt 5b (siehe oben). Ändert v, zählt in st."""
+        if (v['ep'] is None or v['bq'] != 'fussball.de' or v['belag'] not in ('rasen', 'kunstrasen')
+                or v['zh'] == 'manuell' or v['kh'] == 'manuell' or v['ep'] not in EP_BY_ID):
+            return
+        s = EP_BY_ID[v['ep']]; eb = ep_belag(s)
+        if eb == v['belag'] or (eb is None and v['belag'] == 'rasen'):
+            return
+        verein = {club_key(p) for t, _ in homes.get(v['key'], [])
+                  for p in [t] + re.split(r'\s*/\s*', re.sub(r'^SpG\.?\s*', '', t))} - {None, ''}
+        verein = verein or ep_vereine(s)
+        ref = ort_point(v) or (s['lat'], s['lon'])
+        # A: anderer Europlan-Platz der Anlage, derselbe oder kein Verein eingetragen
+        alt = [x for _, x in egrid.near(s['lat'], s['lon'], ANLAGE) if x['id'] != s['id'] and ep_belag(x) == v['belag']
+               and (not ep_vereine(x) or ep_vereine(x) & verein) and not other_place(v, x, ref)]
+        if alt:
+            x = alt[0]
+            set_(v, ep=x['id'], lat=x['lat'], lon=x['lon'], kh='europlan', zh=(v['zh'] or '') + '+belag')
+            st['5b A anderer Europlan-Platz (Belag)'] += 1
+            return
+        # B: OSM-Fußballplatz mit passendem Belag in der Anlage
+        osm = [p for _, p in pgrid.near(s['lat'], s['lon'], ANLAGE) if osm_belag(p['surface']) == v['belag']
+               and (not p['sport'] or 'soccer' in p['sport']) and (p['flaeche'] == 0 or p['flaeche'] >= 1000)]
+        if osm:
+            p = osm[0]
+            set_(v, ep=None, anl=s['id'], lat=p['lat'], lon=p['lon'], kh='osm_platz', osm=p['id'], ob=v['belag'], zh='anlage_belag')
+            st['5b B OSM-Platz, Europlan (Anlage)'] += 1
+            return
+        # C: Europlan-Belag widerspricht sicher: Pin bleibt, nur der Link wird „Europlan (Anlage)“
+        if eb is not None:
+            set_(v, ep=None, anl=s['id'], zh='anlage_belag')
+            st['5b C Belag widerspricht, Europlan (Anlage)'] += 1
+
     last_nom = [0.0]
     sess = requests.Session(); sess.headers['User-Agent'] = UA
     def nominatim(v):
@@ -492,6 +553,16 @@ def main():
         if a.nachgeben and vorrang_aktiv():
             vorrang = True; st['offen (Vorrang täglicher Lauf)'] = len(venues) - i + 1; break
         v.update(lat=None, lon=None, kh=None, ep=None, zh=None, osm=None, ob=None, anl=None)
+        if a.belag_pruefen:  # nur Schritt 5b auf die gespeicherte Zuordnung
+            v.update(zip(('lat', 'lon', 'kh', 'ep', 'zh', 'osm', 'anl'), v['alt']))
+            vorher = (v['ep'], v['anl'], v['lat'], v['lon'])
+            belag_pruefung(v)
+            if (v['ep'], v['anl'], v['lat'], v['lon']) != vorher:
+                print('  5b:', v['raw'], '|', vorher[0], '->', v['ep'], '| Anlage', v['anl'], '|', v['zh'], flush=True)
+                c.execute('''UPDATE spielstaetten SET lat=?, lon=?, koord_herkunft=?, europlan_id=?, zuordnung_herkunft=?, osm_id=?,
+                             europlan_anlage_id=?, bearbeitet=? WHERE schluessel=?''',
+                          (v['lat'], v['lon'], v['kh'], v['ep'], v['zh'], v['osm'], v['anl'], int(time.time()), v['key']))
+            continue
         man = manual.get(v['key'])
         if man:  # 1. Handkorrektur
             if man.get('europlan') in EP_BY_ID:
@@ -532,6 +603,7 @@ def main():
             if s:
                 set_(v, ep=s['id'], zh='entfernung'); st['5 Europlan Entfernung'] += 1
                 if v['kh'] != 'manuell': set_(v, lat=s['lat'], lon=s['lon'], kh='europlan')
+        belag_pruefung(v)  # 5b
         # 6. Rückfall (ungefähr): Straßenmitte, sonst PLZ-Mittelpunkt
         if v['lat'] is None:
             sp = street_point(v)
@@ -544,7 +616,7 @@ def main():
         if v['lat'] is None:
             st['ohne Koordinaten'] += 1
         # 7. Kein eigener Platz bei Europlan: Europlan-Platz derselben Anlage (unter 250 m, nur genaue Koordinaten)
-        if v['ep'] is None and v['lat'] is not None and v['kh'] not in UNGEFAEHR:
+        if v['ep'] is None and v['anl'] is None and v['lat'] is not None and v['kh'] not in UNGEFAEHR:
             ref = ort_point(v) or (v['lat'], v['lon'])
             near = [s for d, s in egrid.near(v['lat'], v['lon'], ANLAGE) if not other_place(v, s, ref)]
             if near:
