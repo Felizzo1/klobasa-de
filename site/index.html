@@ -146,6 +146,8 @@ header .meta .short{display:none}
 .tabs{display:none}
 .popup h3{font:700 16px var(--display);margin:0 0 4px}
 .popup ul{margin:0;padding-left:16px;max-height:220px;overflow:auto}
+.popup .sst+.sst{margin-top:8px;padding-top:6px;border-top:1px solid var(--line)}
+.popup .sst ul{max-height:150px}
 .popup li{margin:2px 0}
 .leaflet-popup-content-wrapper,.leaflet-popup-tip{background:var(--panel);color:var(--ink)}
 .credits{font-size:11px;color:var(--muted);margin:0;padding-top:8px;border-top:1px solid var(--line)}
@@ -775,6 +777,8 @@ function renderTimes(base){
 $('#tfrom').oninput=e=>{ S.tFrom=Math.min(+e.target.value,S.tTo); render(); };
 $('#tto').oninput=e=>{ S.tTo=Math.max(+e.target.value,S.tFrom); render(); };
 const pk=pi=>P[pi][1]+','+P[pi][2];
+// Spielstätte: Name, Adresse und Lage (dieselbe Spielstätte steht in mehreren Paketen unter verschiedenen Indizes)
+const vk=pi=>P[pi][13]+'|'+P[pi][0]+'|'+P[pi][9]+'|'+pk(pi);
 let byPlace=new Map(), pendingFit=null, renderSeq=0, RA=[], RV=[], shown=0, lastDay='', markersDirty=true;
 const PAGE=100;   // Liste: erst 100 Einträge, Rest beim Scrollen
 const mapVisible=()=>$('#map').offsetWidth>0;
@@ -788,7 +792,7 @@ async function render(fit){
   // laufende und beendete Spiele (nur wenn eingeschaltet) blass ans Ende ihres Tages
   RA=base.filter(([m])=>inTime(m)).sort((a,b)=>{ const da=a[0][1].slice(0,10), db=b[0][1].slice(0,10); return da<db?-1:da>db?1:(a[2]-b[2])||(a[0][1]<b[0][1]?-1:a[0][1]>b[0][1]?1:0); });
   byPlace=new Map();
-  for(const [m] of RA){ if(m[5]<0||P[m[5]][1]==null) continue; const k=pk(m[5]); if(!byPlace.has(k)) byPlace.set(k,[]); byPlace.get(k).push(m); }
+  for(const [m] of RA){ if(m[5]<0||P[m[5]][1]==null) continue; const k=vk(m[5]); if(!byPlace.has(k)) byPlace.set(k,[]); byPlace.get(k).push(m); }
   buildAnlagen();
   buildClusters();
   const hot=tok('--hot');
@@ -846,19 +850,18 @@ function appendRows(){
 $('#list').onclick=ev=>{ const el=ev.target.closest('.m'); if(!el||ev.target.closest('a')) return; const pi=+el.dataset.p; if(pi<0||P[pi][1]==null) return; pendingFit=null; if(matchMedia('(max-width:820px)').matches) setView('map'); progMove(); map.setView([P[pi][1],P[pi][2]],Math.max(map.getZoom(),12)); openPlace(pi); };
 // Karte: hierarchische Cluster (Prinzip Supercluster). Einmal je Datenstand gebaut: Ebene z entsteht aus Ebene z+1, daher
 // zerfällt ein Cluster beim Hineinzoomen genau in seine Teile. Gebündelt wird bis Zoom 11 (Radius 50/35/20 px, siehe clR),
-// ab 12 jede Anlage einzeln. Gebündelt wird nur innerhalb eines Bundeslands bzw. Kraj (sonst verschwinden z. B. sächsische Plätze
+// ab 12 jeder Punkt einzeln. Gebündelt wird nur innerhalb eines Bundeslands bzw. Kraj (sonst verschwinden z. B. sächsische Plätze
 // in Clustern um Berlin oder Magdeburg). Lage = Schwerpunkt der Plätze, Zahl = Spiele, eine Farbe für alles, Größe nach Zahl der Spiele.
-// Anlage = Plätze mit derselben Adresse (und höchstens 500 m auseinander) bzw. denselben Koordinaten: ein Marker mit der
-// Zahl aller Spiele dort, kein Cluster; das Popup listet alle Spiele der Anlage.
+// Punkt = Spielstätten mit exakt denselben Koordinaten: ein Marker mit der Zahl aller Spiele dort; das Popup ist nach
+// Spielstätten gegliedert. Verschiedene Koordinaten bekommen immer eigene Marker (auch bei gleicher Adresse).
 let ANL=[], anlOf=new Map();
 function buildAnlagen(){
-  ANL=[]; anlOf=new Map(); const byAdr=new Map();
-  for(const [k,ms] of byPlace){ const pi=ms[0][5], p=P[pi], adr=p[9]?p[13]+'|'+p[9]:'';
-    let a=adr&&(byAdr.get(adr)||[]).find(a=>{ const q=P[a.pis[0]]; return Math.hypot((q[1]-p[1])*111,(q[2]-p[2])*70)<=.5; });
-    if(!a){ a={pis:[],ms:[]}; ANL.push(a); if(adr){ if(!byAdr.has(adr)) byAdr.set(adr,[]); byAdr.get(adr).push(a); } }
+  ANL=[]; anlOf=new Map(); const byPt=new Map();
+  for(const [k,ms] of byPlace){ const pi=ms[0][5], q=pk(pi);
+    let a=byPt.get(q); if(!a){ a={pis:[],ms:[]}; ANL.push(a); byPt.set(q,a); }
     a.pis.push(pi); anlOf.set(k,a); }
-  for(const [m] of RA){ if(m[5]<0||P[m[5]][1]==null) continue; anlOf.get(pk(m[5])).ms.push(m); }   // Reihenfolge wie in der Liste
-  for(const a of ANL){ const cnt=pi=>byPlace.get(pk(pi)).length; a.pis.sort((x,y)=>cnt(y)-cnt(x)); a.haupt=a.pis[0]; }   // Lage = Platz mit den meisten Spielen
+  for(const [m] of RA){ if(m[5]<0||P[m[5]][1]==null) continue; anlOf.get(vk(m[5])).ms.push(m); }   // Reihenfolge wie in der Liste
+  for(const a of ANL){ const cnt=pi=>byPlace.get(vk(pi)).length; a.pis.sort((x,y)=>cnt(y)-cnt(x)); a.haupt=a.pis[0]; }   // Spielstätte mit den meisten Spielen zuerst
 }
 // Clusterregel je Zoomstufe; ab CL_MAX+1 (Zoom 12) keine Cluster mehr, nur Anlagen.
 // Bis Zoom 7 Radius 50 px, Zoom 8 35 px; ab Zoom 9 nur, was sich auf dem Bildschirm überdecken würde (Abstand kleiner als
@@ -935,7 +938,7 @@ function naechster(cp,fallback){
 function makeMarker(nd,ll,o){
   const cl=!!nd.cl;
   const mk=L.marker(ll||[nd.lat,nd.lon],{icon:ptIcon(nd,o),
-    title:nd.n+(nd.n===1?' Spiel':' Spiele')+(cl?' auf '+nd.leaves.length+' Plätzen – antippen zum Hineinzoomen':nd.leaves.length>1?' auf '+nd.leaves.length+' Plätzen der Anlage':''),keyboard:false,zIndexOffset:Math.min(nd.n,9999)*1000});   // mehr Spiele obenauf
+    title:nd.n+(nd.n===1?' Spiel':' Spiele')+(cl?' auf '+nd.leaves.length+' Plätzen – antippen zum Hineinzoomen':nd.leaves.length>1?' auf '+nd.leaves.length+' Spielstätten am selben Punkt':''),keyboard:false,zIndexOffset:Math.min(nd.n,9999)*1000});   // mehr Spiele obenauf
   mk.on('click',e=>{ const t=e&&e.originalEvent&&e.originalEvent.clientX!=null?naechster(map.mouseEventToContainerPoint(e.originalEvent),mk):mk;   /* containerPoint wäre bei Markern deren Lage, nicht der Finger */ if(t!==mk){ t._act(); return; } mk._act(); });
   mk._act=()=>{
     if(!cl){ openPlace(nd.anl.haupt); return; }
@@ -992,12 +995,16 @@ map.on('moveend',()=>{ if(!mapVisible()) return;
   const c=map.getCenter(), bb=viewBounds; lsSet('kde-karte',JSON.stringify({c:[c.lat,c.lng],z:map.getZoom(),b:[[bb.getSouth(),bb.getWest()],[bb.getNorth(),bb.getEast()]]}));
   if(missingPacks()) render(); else drawView(); },120); });
 function openPlace(pi0){
-  const a=anlOf.get(pk(pi0)), pi=a?a.haupt:pi0, p=P[pi], ms=a?a.ms:[], viele=a&&a.pis.length>1;
-  const info=[p[9]?esc(p[9]):'', BELAG[p[8]]||'', p[3]>=0?esc(KREISE[p[3]][0]):''].filter(Boolean).join(' · ');
-  const html='<div class="popup"><h3>'+esc(p[13]==='cz'?(p[6]||p[0]):p[0])+'</h3><div class="hint">'+info+'</div>'+((p[7]||p[13]==='cz')&&tags([0,'',0,0,0,0,'',0,''],p)?'<p class="hint">'+tags([0,'',0,0,0,0,'',0,''],p)+'</p>':'')+
-    '<div class="hint">'+[ms.length?epLinks(p,T[ms[0][2]]).replace(/<\/a><a/g,'</a> · <a'):'', gmLink(p)].filter(Boolean).join(' · ')+'</div><ul>'+
-    ms.slice(0,30).map(m=>{const c=C[m[0]]; return '<li><b>'+new Date(m[1].slice(0,10)+'T12:00').toLocaleDateString('de-DE',{weekday:'short',day:'numeric',month:'numeric'})+' '+tkey(m)+'</b> '+esc(T[m[2]])+' – '+esc(T[m[3]])+(m[4]?' <span class="tag">'+STAT[m[4]]+'</span>':'')+(m[7]?' <span class="tag soft">Ort geschätzt</span>':'')+(running(m)?' <span class="tag live">läuft</span>':'')+'<br><span class="hint">'+(viele?esc(P[m[5]][0])+' · ':'')+(c[2]?'Ebene '+c[2]+' · ':'')+esc(c[0])+' · '+mLink(m)+'</span></li>';}).join('')+(ms.length>30?'<li>… und '+(ms.length-30)+' weitere</li>':'')+'</ul></div>';
-  L.popup({maxWidth:320}).setLatLng([p[1],p[2]]).setContent(html).openOn(map);
+  const a=anlOf.get(vk(pi0)), pis=a?a.pis:[pi0], viele=pis.length>1;
+  const li=m=>{const c=C[m[0]]; return '<li><b>'+new Date(m[1].slice(0,10)+'T12:00').toLocaleDateString('de-DE',{weekday:'short',day:'numeric',month:'numeric'})+' '+tkey(m)+'</b> '+esc(T[m[2]])+' – '+esc(T[m[3]])+(m[4]?' <span class="tag">'+STAT[m[4]]+'</span>':'')+(m[7]?' <span class="tag soft">Ort geschätzt</span>':'')+(running(m)?' <span class="tag live">läuft</span>':'')+'<br><span class="hint">'+(c[2]?'Ebene '+c[2]+' · ':'')+esc(c[0])+' · '+mLink(m)+'</span></li>';};
+  // je Spielstätte ein Abschnitt mit eigener Überschrift, Adresse, Belag, Links und ihren Spielen
+  const teil=pi=>{ const p=P[pi], k=vk(pi), ms=a?a.ms.filter(m=>vk(m[5])===k):[];
+    const info=[p[9]?esc(p[9]):'', BELAG[p[8]]||'', p[3]>=0?esc(KREISE[p[3]][0]):''].filter(Boolean).join(' · ');
+    return '<div class="sst"><h3>'+esc(p[13]==='cz'?(p[6]||p[0]):p[0])+'</h3><div class="hint">'+info+'</div>'+((p[7]||p[13]==='cz')&&tags([0,'',0,0,0,0,'',0,''],p)?'<p class="hint">'+tags([0,'',0,0,0,0,'',0,''],p)+'</p>':'')+
+      '<div class="hint">'+[ms.length?epLinks(p,T[ms[0][2]]).replace(/<\/a><a/g,'</a> · <a'):'', gmLink(p)].filter(Boolean).join(' · ')+'</div><ul>'+
+      ms.slice(0,30).map(li).join('')+(ms.length>30?'<li>… und '+(ms.length-30)+' weitere</li>':'')+'</ul></div>'; };
+  const html='<div class="popup">'+(viele?'<div class="hint">'+pis.length+' Spielstätten am selben Punkt</div>':'')+pis.map(teil).join('')+'</div>';
+  L.popup(viele?{maxWidth:320,maxHeight:380}:{maxWidth:320}).setLatLng([P[pis[0]][1],P[pis[0]][2]]).setContent(html).openOn(map);
 }
 
 // ---------- Ansicht am Handy ----------
