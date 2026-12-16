@@ -9,7 +9,8 @@ Reihenfolge:
      ein Schlüssel, der nur ein Ortsname ist, gilt nur bei genau einem passenden Europlan-Verein (inkl. Rechtsform) im Umkreis von 15 km.
      Gegenprobe: 1 km vom OSM-Platz an der Adresse, sonst 2 km von der eigenen Straße, sonst 3 km von der Ortsmitte,
      sonst 15 km vom PLZ-Mittelpunkt
-  Für 2 und 5: Ein Europlan-Platz über 1,5 km von der eigenen Straße (OSM-Straßenindex) gilt nie.
+  Für 2, 3 (OSM-Platz nach Namen) und 5: Ein Platz über 1,5 km von der eigenen Straße (OSM-Straßenindex) gilt nicht, wenn
+  es an der Straße (unter 300 m) einen Europlan-Platz oder OSM-Fußballplatz gibt; sonst bleibt er.
   3. OSM: Fußballplatz bis 300 m von der Straße bzw. mit passendem Namen im PLZ-Gebiet
      (Flächen ab 3.000 m² bevorzugt, damit keine Bolzplätze oder Schulhöfe gewählt werden)
   4. Nominatim (Straße mit Hausnummer, höchstens 4 Anfragen pro Minute, dauerhafter Zwischenspeicher);
@@ -60,7 +61,7 @@ PITCH_RADIUS = 0.3      # km: Fußballplatz um den Straßen- bzw. Adresspunkt
 MIN_FLAECHE = 3000      # m²: kleinere Flächen nur, wenn es nichts Größeres gibt
 UNGEFAEHR = ('osm_strasse', 'osm_ortsteil', 'plz')
 ORTSTEIL_RADIUS = 1.5  # km: Fußballplatz um den Ortsknoten eines im Namen genannten Ortsteils
-STRASSE_MAX = 1.5      # km: ein Europlan-Platz weiter weg von der eigenen Straße (OSM-Straßenindex) gilt nicht
+STRASSE_MAX = 1.5      # km: ein Platz weiter weg von der eigenen Straße gilt nicht, wenn es an der Straße eine Alternative gibt
 
 ART_RE = re.compile(r'kunstrasen|kunststoff|\bkr\b|\bkrp\b|\bkura\b|artificial', re.I)
 STOP = {'sportplatz', 'sportanlage', 'spa', 'spo', 'stadion', 'platz', 'rasen', 'rasenplatz', 'kunstrasen', 'kunstrasenplatz',
@@ -323,7 +324,7 @@ def main():
         votes = Counter(); ambig = 0
         for team, sid in homes.get(v['key'], []):
             prior = None
-            ok_team, _ = ep_vereinsplaetze(team, oref)
+            ok_team, _ = ep_vereinsplaetze(team, oref, v)
             if sid in staffel_league and ok_team:
                 ents = [(cl, x) for cl, x in leagues_n[staffel_league[sid]].get(club_key(team), []) if nums_passen(team, cl)]
                 if ents and anzahl_vereine([cl for cl, _ in ents]) == 1:
@@ -331,21 +332,21 @@ def main():
             parts = [team] + [p for p in re.split(r'\s*/\s*', re.sub(r'^SpG\.?\s*', '', team)) if p.strip()] if '/' in team else [team]
             cands = {}
             for p in parts:
-                for s in ep_vereinsplaetze(p, oref)[1]:
+                for s in ep_vereinsplaetze(p, oref, v)[1]:
                     cands[s['id']] = s
             if prior: cands.setdefault(prior['id'], prior)
             # Straße als Bezug: bei mehreren gleichnamigen Teilen zählt der nächste Teil
             refs = street_parts(v) if (ref is sp and v.get('strasse_unsicher')) else [pc]
             alle = list(cands.values())
             cands = [s for s in alle if min(km(r[0], r[1], s['lat'], s['lon']) for r in refs) <= rad
-                     and not weit_von_strasse(v, s) and not other_place(v, s, oref)]
+                     and not weit_von_strasse(v, s['lat'], s['lon']) and not other_place(v, s, oref)]
             if not cands:
                 # Rückfall: Platz des Heimvereins mit passendem Namen („Sportplatz Auerswalde“), eindeutig, bis 15 km
                 # um Ort bzw. PLZ-Mitte (Gegenprobe wie im Bauplan) – wenn die Straße die Lage nicht eindeutig angibt
                 vt = toks(v['name']); weit = [r for r in (op, plz.get(v['plz'] or '')) if r]
                 cands = [s for s in alle if vt & toks(s['name']) and weit
                          and min(km(r[0], r[1], s['lat'], s['lon']) for r in weit) <= PLZ_RADIUS
-                         and not weit_von_strasse(v, s) and not other_place(v, s, oref)]
+                         and not weit_von_strasse(v, s['lat'], s['lon']) and not other_place(v, s, oref)]
                 if len({s['id'] for s in cands}) != 1:
                     continue
             pick = None
@@ -369,24 +370,52 @@ def main():
             return EP_BY_ID[sid], None
         return None, 'mehrdeutig'
 
-    def ep_vereinsplaetze(team, ref):
+    def ep_vereinsplaetze(team, ref, v):
         """Europlan-Plätze eines Vereins: gleicher Schlüssel und passende Gründungsjahre/Nummern (08/21 ≠ 1911).
-        Besteht der Schlüssel nur aus einem Ortsnamen („bottrop“, „koeln“), gilt er nur, wenn bei Europlan im Umkreis von
-        15 km um ref genau ein Verein darauf passt (gleicher Verein: auch Rechtsform, „SF“ ≠ „SV“); sonst kein Treffer. Rückgabe (gültig, Plätze)."""
+        Besteht der Schlüssel nur aus einem Ortsnamen („bottrop“, „koeln“) und passen bei Europlan im Umkreis von 15 km
+        mehrere Vereine, gilt er nur, wenn genau einer davon dieselbe Rechtsform hat („SF“ ≠ „SV“) und einen Platz bis 1,5 km
+        von der eigenen Straße, oder wenn genau ein Kandidat (eine Anlage) unter 1 km von der eigenen Straße liegt. Rückgabe (gültig, Plätze)."""
         k = club_key(team)
         if not k: return False, []
         hits = [(s, cl) for s, cl in ep_by_club.get(k, []) if nums_passen(team, cl)]
-        if k in osm_places_full and ref:   # passen = gleicher Verein inkl. Rechtsform („TSV Fortuna Wuppertal“ ≠ „FC 1919 Wuppertal“)
-            hits = [(s, cl) for s, cl in hits if gleicher_verein(team, cl)]
-            nah = [cl for s, cl in hits if km(ref[0], ref[1], s['lat'], s['lon']) <= PLZ_RADIUS]
-            if anzahl_vereine(nah) != 1:
-                return False, []
+        if k in osm_places_full and ref:
+            alle_nah = [(s, cl) for s, cl in hits if km(ref[0], ref[1], s['lat'], s['lon']) <= PLZ_RADIUS]
+            if anzahl_vereine([cl for _, cl in alle_nah]) > 1:
+                # mehrere Vereine: gültig sind a) die Plätze des einzigen Vereins mit gleicher Rechtsform („TSV Fortuna
+                # Wuppertal“ ≠ „FC 1919 Wuppertal“), wenn einer davon höchstens 1,5 km von der eigenen Straße liegt (oder Straße
+                # unbekannt), und b) genau ein Kandidat (eine Anlage, Plätze unter 250 m beieinander) unter 1 km von der eigenen
+                # Straße (Bad Ems: Silberau). Beides zusammen geht in die Abstimmung; sonst kein Treffer.
+                out = {}
+                rf = [(s, cl) for s, cl in hits if gleicher_verein(team, cl)]
+                rf_nah = [cl for s, cl in rf if km(ref[0], ref[1], s['lat'], s['lon']) <= PLZ_RADIUS]
+                if anzahl_vereine(rf_nah) == 1 and (not street_parts(v) or
+                                                    any(strasse_km(v, s['lat'], s['lon']) <= STRASSE_MAX for s, _ in rf)):
+                    out.update((s['id'], s) for s, _ in rf)
+                an_str = list({s['id']: s for s, _ in alle_nah if (strasse_km(v, s['lat'], s['lon']) or 99) < 1.0}.values())
+                if an_str and all(km(an_str[0]['lat'], an_str[0]['lon'], s['lat'], s['lon']) <= ANLAGE for s in an_str):
+                    out.update((s['id'], s) for s in an_str)
+                return bool(out), list(out.values())
         return True, [s for s, _ in hits]
 
-    def weit_von_strasse(v, s):
-        """True: Europlan-Platz über 1,5 km von der eigenen Straße (alle gleichnamigen Teile im PLZ-Gebiet)."""
+    def strasse_km(v, la, lo):
+        """Entfernung zur eigenen Straße (nächster gleichnamiger Teil im PLZ-Gebiet), None ohne Straße im Index."""
         teile = street_parts(v)
-        return bool(teile) and min(km(t[0], t[1], s['lat'], s['lon']) for t in teile) > STRASSE_MAX
+        return min(km(t[0], t[1], la, lo) for t in teile) if teile else None
+
+    def strasse_alternative(v):
+        """Gibt es an der eigenen Straße (unter 300 m) einen Europlan-Platz oder OSM-Fußballplatz?"""
+        if 'str_alt' not in v:
+            v['str_alt'] = any(egrid.near(t[0], t[1], EP_RADIUS) or
+                               any(p['art'] == 'pitch' and (not p['sport'] or 'soccer' in p['sport'])
+                                   for _, p in pgrid.near(t[0], t[1], PITCH_RADIUS))
+                               for t in street_parts(v))
+        return v['str_alt']
+
+    def weit_von_strasse(v, la, lo):
+        """True: Punkt über 1,5 km von der eigenen Straße UND dort gibt es eine bessere Alternative (Europlan- oder
+        OSM-Fußballplatz unter 300 m von der Straße). Ohne Alternative bleibt der Treffer (lange Straßen, Straßenindex ungenau)."""
+        d = strasse_km(v, la, lo)
+        return d is not None and d > STRASSE_MAX and strasse_alternative(v)
 
     def size_pref(ps):
         """Flächen ab 3.000 m² zuerst, dann nur als Punkt erfasste Plätze, zuletzt kleine Flächen."""
@@ -468,7 +497,7 @@ def main():
                 if v['belag'] != 'unbekannt':
                     hits = [p for p in hits if osm_belag(p['surface']) == v['belag']] or hits
                 h = hits[0]
-                if all(km(h['lat'], h['lon'], p['lat'], p['lon']) <= 1 for p in hits):
+                if all(km(h['lat'], h['lon'], p['lat'], p['lon']) <= 1 for p in hits) and not weit_von_strasse(v, h['lat'], h['lon']):
                     return h
         # Ortsteil im Namen („Waldsportplatz Zabeltitz“): Fußballplatz im Umkreis seines Ortsknotens
         for la, lo in name_orte(v):
@@ -489,7 +518,7 @@ def main():
     def ep_near(v):
         """Schritt 5: Europlan-Platz bis 300 m um die Koordinaten, mehrere: Belag, sonst der nächste eindeutige."""
         near = [(d, s) for d, s in egrid.near(v['lat'], v['lon'], EP_RADIUS)
-                if not weit_von_strasse(v, s) and not other_place(v, s, ort_point(v) or (v['lat'], v['lon']))]
+                if not weit_von_strasse(v, s['lat'], s['lon']) and not other_place(v, s, ort_point(v) or (v['lat'], v['lon']))]
         if not near: return None
         cands = [s for _, s in near]
         pick = by_belag(cands, v['belag']) if len(cands) > 1 else cands[0]
