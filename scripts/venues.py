@@ -5,7 +5,11 @@
 
 Reihenfolge:
   1. Handkorrektur (~/klobasa-de-data/zuordnung_manuell.json)
-  2. Europlan über Heimverein und Liga, Gegenprobe: höchstens 15 km vom PLZ-Mittelpunkt
+  2. Europlan über Heimverein und Liga. Vereinsvergleich: Schlüssel gleich und Gründungsjahre/Nummern passen (08/21 ≠ 1911);
+     ein Schlüssel, der nur ein Ortsname ist, gilt nur bei genau einem passenden Europlan-Verein (inkl. Rechtsform) im Umkreis von 15 km.
+     Gegenprobe: 1 km vom OSM-Platz an der Adresse, sonst 2 km von der eigenen Straße, sonst 3 km von der Ortsmitte,
+     sonst 15 km vom PLZ-Mittelpunkt
+  Für 2 und 5: Ein Europlan-Platz über 1,5 km von der eigenen Straße (OSM-Straßenindex) gilt nie.
   3. OSM: Fußballplatz bis 300 m von der Straße bzw. mit passendem Namen im PLZ-Gebiet
      (Flächen ab 3.000 m² bevorzugt, damit keine Bolzplätze oder Schulhöfe gewählt werden)
   4. Nominatim (Straße mit Hausnummer, höchstens 4 Anfragen pro Minute, dauerhafter Zwischenspeicher);
@@ -34,7 +38,7 @@ import argparse, json, os, re, sqlite3, sys, time
 from collections import Counter, defaultdict
 import requests
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from geo import club_key, fold, km, street_key  # noqa: E402
+from geo import anzahl_vereine, club_key, fold, gleicher_verein, km, nums_passen, street_key  # noqa: E402
 from sperren import vorrang_aktiv  # noqa: E402
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')
@@ -56,6 +60,7 @@ PITCH_RADIUS = 0.3      # km: Fußballplatz um den Straßen- bzw. Adresspunkt
 MIN_FLAECHE = 3000      # m²: kleinere Flächen nur, wenn es nichts Größeres gibt
 UNGEFAEHR = ('osm_strasse', 'osm_ortsteil', 'plz')
 ORTSTEIL_RADIUS = 1.5  # km: Fußballplatz um den Ortsknoten eines im Namen genannten Ortsteils
+STRASSE_MAX = 1.5      # km: ein Europlan-Platz weiter weg von der eigenen Straße (OSM-Straßenindex) gilt nicht
 
 ART_RE = re.compile(r'kunstrasen|kunststoff|\bkr\b|\bkrp\b|\bkura\b|artificial', re.I)
 STOP = {'sportplatz', 'sportanlage', 'spa', 'spo', 'stadion', 'platz', 'rasen', 'rasenplatz', 'kunstrasen', 'kunstrasenplatz',
@@ -164,11 +169,16 @@ def main():
             if cl.lower().startswith('ehemals'):
                 continue
             k = club_key(cl)
-            if k and s not in ep_by_club[k]:
-                ep_by_club[k].append(s)
+            if k and (s, cl) not in ep_by_club[k]:
+                ep_by_club[k].append((s, cl))
     # Europlan-Liga je Staffel über gemeinsame Vereine
-    leagues = []
+    leagues = []; leagues_n = []   # leagues_n: Schlüssel -> alle (Vereinsname, Stadion) der Liga
     for L in EPD['leagues']:
+        en = defaultdict(list)
+        for cl, sid in L['entries']:
+            k = club_key(cl)
+            if k: en[k].append((cl, sid))
+        leagues_n.append(en)
         ent = {}
         for cl, sid in L['entries']:
             k = club_key(cl)
@@ -303,9 +313,8 @@ def main():
         PLZ-Mittelpunkt. Fängt gleichnamige Vereine und Plätze von Partnervereinen einer Spielgemeinschaft ab."""
         sp = street_point(v); op = ort_point(v)
         if osm_p and not (v.get('strasse_unsicher') and op): ref, rad = (osm_p['lat'], osm_p['lon']), 1.0
-        elif sp and name_orte(v) and not v.get('strasse_unsicher'): ref, rad = sp, 2.0   # Ortsteil: Straße statt Gemeindemitte
+        elif sp: ref, rad = sp, 2.0   # eigene Straße vor Ortsmitte (Bottrop: Ortsmitte 3 km ließ den Platz eines anderen Vereins zu)
         elif op: ref, rad = op, 3.0
-        elif sp: ref, rad = sp, 2.0
         else: ref, rad = plz.get(v['plz'] or ''), PLZ_RADIUS
         if not ref:
             return None, 'keine PLZ'
@@ -314,25 +323,29 @@ def main():
         votes = Counter(); ambig = 0
         for team, sid in homes.get(v['key'], []):
             prior = None
-            if sid in staffel_league:
-                prior = EP_BY_ID.get(leagues[staffel_league[sid]].get(club_key(team)))
+            ok_team, _ = ep_vereinsplaetze(team, oref)
+            if sid in staffel_league and ok_team:
+                ents = [(cl, x) for cl, x in leagues_n[staffel_league[sid]].get(club_key(team), []) if nums_passen(team, cl)]
+                if ents and anzahl_vereine([cl for cl, _ in ents]) == 1:
+                    prior = EP_BY_ID.get(ents[0][1])
             parts = [team] + [p for p in re.split(r'\s*/\s*', re.sub(r'^SpG\.?\s*', '', team)) if p.strip()] if '/' in team else [team]
             cands = {}
             for p in parts:
-                for s in ep_by_club.get(club_key(p), []):
+                for s in ep_vereinsplaetze(p, oref)[1]:
                     cands[s['id']] = s
             if prior: cands.setdefault(prior['id'], prior)
             # Straße als Bezug: bei mehreren gleichnamigen Teilen zählt der nächste Teil
             refs = street_parts(v) if (ref is sp and v.get('strasse_unsicher')) else [pc]
             alle = list(cands.values())
             cands = [s for s in alle if min(km(r[0], r[1], s['lat'], s['lon']) for r in refs) <= rad
-                     and not other_place(v, s, oref)]
+                     and not weit_von_strasse(v, s) and not other_place(v, s, oref)]
             if not cands:
                 # Rückfall: Platz des Heimvereins mit passendem Namen („Sportplatz Auerswalde“), eindeutig, bis 15 km
                 # um Ort bzw. PLZ-Mitte (Gegenprobe wie im Bauplan) – wenn die Straße die Lage nicht eindeutig angibt
                 vt = toks(v['name']); weit = [r for r in (op, plz.get(v['plz'] or '')) if r]
                 cands = [s for s in alle if vt & toks(s['name']) and weit
-                         and min(km(r[0], r[1], s['lat'], s['lon']) for r in weit) <= PLZ_RADIUS and not other_place(v, s, oref)]
+                         and min(km(r[0], r[1], s['lat'], s['lon']) for r in weit) <= PLZ_RADIUS
+                         and not weit_von_strasse(v, s) and not other_place(v, s, oref)]
                 if len({s['id'] for s in cands}) != 1:
                     continue
             pick = None
@@ -355,6 +368,25 @@ def main():
         if n >= 0.6 * sum(votes.values()):
             return EP_BY_ID[sid], None
         return None, 'mehrdeutig'
+
+    def ep_vereinsplaetze(team, ref):
+        """Europlan-Plätze eines Vereins: gleicher Schlüssel und passende Gründungsjahre/Nummern (08/21 ≠ 1911).
+        Besteht der Schlüssel nur aus einem Ortsnamen („bottrop“, „koeln“), gilt er nur, wenn bei Europlan im Umkreis von
+        15 km um ref genau ein Verein darauf passt (gleicher Verein: auch Rechtsform, „SF“ ≠ „SV“); sonst kein Treffer. Rückgabe (gültig, Plätze)."""
+        k = club_key(team)
+        if not k: return False, []
+        hits = [(s, cl) for s, cl in ep_by_club.get(k, []) if nums_passen(team, cl)]
+        if k in osm_places_full and ref:   # passen = gleicher Verein inkl. Rechtsform („TSV Fortuna Wuppertal“ ≠ „FC 1919 Wuppertal“)
+            hits = [(s, cl) for s, cl in hits if gleicher_verein(team, cl)]
+            nah = [cl for s, cl in hits if km(ref[0], ref[1], s['lat'], s['lon']) <= PLZ_RADIUS]
+            if anzahl_vereine(nah) != 1:
+                return False, []
+        return True, [s for s, _ in hits]
+
+    def weit_von_strasse(v, s):
+        """True: Europlan-Platz über 1,5 km von der eigenen Straße (alle gleichnamigen Teile im PLZ-Gebiet)."""
+        teile = street_parts(v)
+        return bool(teile) and min(km(t[0], t[1], s['lat'], s['lon']) for t in teile) > STRASSE_MAX
 
     def size_pref(ps):
         """Flächen ab 3.000 m² zuerst, dann nur als Punkt erfasste Plätze, zuletzt kleine Flächen."""
@@ -457,7 +489,7 @@ def main():
     def ep_near(v):
         """Schritt 5: Europlan-Platz bis 300 m um die Koordinaten, mehrere: Belag, sonst der nächste eindeutige."""
         near = [(d, s) for d, s in egrid.near(v['lat'], v['lon'], EP_RADIUS)
-                if not other_place(v, s, ort_point(v) or (v['lat'], v['lon']))]
+                if not weit_von_strasse(v, s) and not other_place(v, s, ort_point(v) or (v['lat'], v['lon']))]
         if not near: return None
         cands = [s for _, s in near]
         pick = by_belag(cands, v['belag']) if len(cands) > 1 else cands[0]
