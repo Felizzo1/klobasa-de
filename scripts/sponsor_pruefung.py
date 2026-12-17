@@ -50,7 +50,7 @@ LIGAWORT = re.compile(r'(?i)skupin|sk\.|třída|tř\.|přebor|muž|žen|dospěl|
                       r'gruppe|^[a-z]$|^\d+$|ská$|ské$|sko$')
 FIRMA = re.compile(r'(?i)s\.r\.o\.|a\.s\.|gmbh|\bag\b|\bkg\b|\.cz\b|\.de\b|\.com\b|\bgroup\b|\bsport\b|°')
 
-# DE: Kreiskürzel (2–4 Großbuchstaben, auch kombiniert mit „/“ wie CHA/SAD, HO/TIR/WUN) gelten als erlaubt (Felix, 01.12.2026).
+# DE: Kreiskürzel (2–4 Großbuchstaben, auch kombiniert mit „/“ wie CHA/SAD, HO/TIR/WUN) gelten als erlaubt (01.12.2026).
 # Ausnahme: bekannte Sponsoren in Kürzelform bleiben verdächtig.
 KUERZEL_DE = re.compile(r'^[A-ZÄÖÜ]{2,4}(?:/[A-ZÄÖÜ]{2,4})*$')   # SPONSOR_KURZ aus preprocess.py
 

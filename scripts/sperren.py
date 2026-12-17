@@ -5,7 +5,7 @@ fussballde.lock    nie zwei Zugriffe auf fussball.de gleichzeitig (crawl.py)
 vorrang.lock       hält taeglich.sh exklusiv, solange er läuft oder wartet: die Erstbefüllung (--nachgeben) prüft das
                    vor jedem Abruf, pausiert sauber und macht nach dem täglichen Lauf weiter
 fussballde_gesperrt.txt  entsteht bei 403/429/Prüfseite; solange sie existiert, ruft crawl.py nichts ab
-                   (Freigabe nur durch Felix: erstbefuellung.py --freigabe)
+                   (Freigabe nur von Hand: erstbefuellung.py --freigabe)
 Benachrichtigung: melde() schickt eine Push-Nachricht an den ntfy-Kanal aus ~/.config/uptime-kuma/ntfy-topic (ntfy.sh).
 """
 import fcntl, os, urllib.request

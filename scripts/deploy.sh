@@ -2,7 +2,7 @@
 # Baut die Seite und veröffentlicht sie ohne Datenhistorie auf dem verwaisten Zweig gh-pages (ein einziger Commit, Force-Push).
 #   scripts/deploy.sh --lokal    nur bauen, Daten im Klartext (zum Testen auf dem Pi, nie veröffentlichen)
 #   scripts/deploy.sh            bauen, verschlüsselt (KLOBASA_PASSWORT aus ~/.config/klobasa-de/env)
-#   scripts/deploy.sh --push     bauen, verschlüsselt, auf gh-pages pushen (vor dem ersten Mal Felix fragen)
+#   scripts/deploy.sh --push     bauen, verschlüsselt, auf gh-pages pushen (vor dem ersten Mal Rückfrage)
 # Arbeitsverzeichnis: ~/klobasa-de-data/build/site (nicht im Repo).
 set -euo pipefail
 REPO=$(cd "$(dirname "$0")/.." && pwd)

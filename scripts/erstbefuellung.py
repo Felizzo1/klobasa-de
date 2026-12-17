@@ -15,7 +15,7 @@ Vorrang: Der tägliche Lauf (01:30) hält vorrang.lock. crawl.py/venues.py laufe
 und enden mit Code 4; die Erstbefüllung gibt pipeline.lock frei, wartet, bis der tägliche Lauf fertig ist, und setzt
 denselben Schritt fort (--frisch 12: schon geholte Spielpläne/Druckansichten nicht noch einmal).
 Sperre: Bei 403/429/Prüfseite stoppt crawl.py sofort (Code 2) und legt fussballde_gesperrt.txt an; dann ruft nichts mehr
-fussball.de ab (auch der tägliche Lauf nicht), bis Felix freigibt: erstbefuellung.py --freigabe.
+fussball.de ab (auch der tägliche Lauf nicht), bis zur Freigabe von Hand: erstbefuellung.py --freigabe.
 Bei 5 Fehlschlägen in Folge (Code 1) bleibt die Erstbefüllung ebenfalls bis zur Freigabe stehen.
 Notbremse: crawl.py/venues.py bekommen --ende 21:30 (vor dem nächsten Start um 22:00).
 Veröffentlichung Stück für Stück: Ist ein Verband fertig (und nicht zurückgehalten), wird sofort mit deploy.sh --push

@@ -442,7 +442,7 @@ def spielplaene(c, f, fonts, mandanten, saison, run, limit):
 
 def druck(c, f, mandanten, run, voll=False):
     # Donnerstag/Freitag (und mit --druck-voll) alle Staffeln mit Spiel in den nächsten 8 Tagen, sonst nur die mit Spiel in den
-    # nächsten 2 Tagen (Felix, 01.12.2026; Auswertung: Druckansicht bringt nur bei 4,9 % der Spiele Neues)
+    # nächsten 2 Tagen (01.12.2026; Auswertung: Druckansicht bringt nur bei 4,9 % der Spiele Neues)
     today = date.today()
     tage = DRUCK_TAGE if voll or today.weekday() in DRUCK_VOLL_WOCHENTAGE else DRUCK_TAGE_SONST
     bis = (today + timedelta(days=tage)).isoformat()

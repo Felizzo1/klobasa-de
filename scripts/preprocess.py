@@ -11,7 +11,7 @@ lokal, nie veröffentlichen).
 Zuordnung Spiel -> Land/Kreis über den Spielort (BKG VG250, ~/klobasa-de-data/grenzen_genau.json aus grenzen.py),
 ohne Spielort über den Landesverband (MANDANT_LAND).
 Positivliste Ligatypen (scripts/ligatyp.py): Staffeln ohne bekannten Ligatyp in Spielklasse und Name (z. B. Freizeitligen)
-werden ausgefiltert und stehen in ~/klobasa-de-data/logs/ligatyp_pruefliste.tsv (seit 25.11.2026 von Felix freigegeben).
+werden ausgefiltert und stehen in ~/klobasa-de-data/logs/ligatyp_pruefliste.tsv (seit 25.11.2026 freigegeben).
 KLOBASA_LIGATYP=pruefen: nur auflisten, nichts ausfiltern.
 Veröffentlicht werden nur Staffeln der Verbände in KLOBASA_MANDANTEN (Umgebung, kommagetrennt, Standard 63 = Sachsen;
 „alle“ = bundesweit). So bleiben Länder aus der Erstbefüllung unsichtbar, bis sie täglich aufgefrischt werden.
@@ -49,7 +49,7 @@ BELAG = {'rasen': 1, 'kunstrasen': 2}
 # „Erzgebirgssparkassen-Liga“ -> „Erzgebirgsliga“. Geschnitten wird vor dem ersten Wort auf -liga/-klasse (samt Ordnungszahl).
 LIGA_WORT = re.compile(r'(?:(?<=^)|(?<=[\s\-.+]))(?:(\d)\.\s*)?((?:Frauen-|Herren-)?(?:[A-ZÄÖÜ][A-Za-zÄÖÜäöüß]*?(?:liga|klasse)|[A-Da-d]-(?:[Kk]lasse|[Ll]iga)))'
                        r'(?![A-Za-zäöüß])', re.I)
-# Ligakürzel als Anker zum Abschneiden eines Sponsors davor; sie werden nie ausgeschrieben (Felix, 01.12.2026)
+# Ligakürzel als Anker zum Abschneiden eines Sponsors davor; sie werden nie ausgeschrieben (01.12.2026)
 LIGA_KURZ = re.compile(r'(?:(?<=^)|(?<=[\s\-.+]))(?:(\d)\.\s*)?((?:F|R)?(?:KK|KL|KOL|BZL|BOL|BK|LL|LK|FSK|FOL|OL|VL))(?![A-Za-zÄÖÜäöüß])')
 # Vor dem Ligawort bleibt nur, was ausschließlich aus Kreiskürzeln besteht (2–4 Großbuchstaben, auch mit „/“ wie RE, KL/DOB);
 # „Herren“/„Frauen“ fallen weg; steht sonst noch etwas davor (Sponsor, Nummer), fällt alles davor weg
@@ -57,12 +57,12 @@ KREISKUERZEL = re.compile(r'^[A-ZÄÖÜ]{2,4}(?:/[A-ZÄÖÜ]{2,4})*$')
 SPONSOR_KURZ = {'AOK', 'IGA'}   # Sponsoren in Kürzelform (auch von sponsor_pruefung.py genutzt)
 
 # Ligakürzel im Staffelnamen: genau dieses Kürzel durch die Spielklasse aus dem Menü ersetzen, aber nur, wenn
-# die Spielklasse eindeutig zum Kürzel passt (nie raten; Felix, 01.12.2026). Regionalkürzel (DA, KL/DOB) bleiben unberührt.
+# die Spielklasse eindeutig zum Kürzel passt (nie raten; 01.12.2026). Regionalkürzel (DA, KL/DOB) bleiben unberührt.
 KUERZEL_TYP = {'KK': 'kreisklasse', 'KL': 'kreisliga', 'KOL': 'kreisoberliga', 'BZL': 'bezirksliga', 'BOL': 'bezirksoberliga',
                'LL': 'landesliga', 'LK': 'landesklasse', 'VL': 'verbandsliga', 'OL': 'oberliga', 'SK': 'sonderklasse',
                'AK': 'a[ -]klasse', 'BK': 'b[ -]klasse', 'CK': 'c[ -]klasse'}
 # Eindeutige Kürzel: Widerspricht die (eindeutige) Spielklasse im Menü, gewinnt der Name (FKOL DA, Menü „Oberliga (Region)“
-# -> „Kreisoberliga DA“; Felix, 01.12.2026). Bei mehrdeutiger Spielklasse („1.Kreisklasse/Kreisklasse“) bleibt das Kürzel.
+# -> „Kreisoberliga DA“; 01.12.2026). Bei mehrdeutiger Spielklasse („1.Kreisklasse/Kreisklasse“) bleibt das Kürzel.
 KUERZEL_EINDEUTIG = {'KOL': 'Kreisoberliga'}
 # Ligakürzel irgendwo im Namen, nicht Teil eines Regionalkürzels mit „/“ (KL/DOB = Kaiserslautern/Donnersberg)
 KUERZEL_IRGENDWO = re.compile(r'(?:(?<=^)|(?<=[\s\-]))(?:(\d)\.\s*)?(?:F|R)?(' + '|'.join(sorted(KUERZEL_TYP, key=len, reverse=True)) +
