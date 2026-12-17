@@ -19,6 +19,9 @@ Reihenfolge:
   4. Nominatim (Straße mit Hausnummer, höchstens 4 Anfragen pro Minute, dauerhafter Zwischenspeicher);
      liegt ein Fußballplatz bis 300 m um den Treffer, gilt dieser
   5. Europlan über Entfernung (300 m) für alles mit Koordinaten aus 3 oder 4
+  5c. Europlan über Namen (ohne Platz nach 2–5): Europlan-Platz bis 5 km von der eigenen Straße, dessen prägende Wörter alle im
+     Namen der Spielstätte stehen; alle Treffer müssen eine Anlage (250 m) sein. Sind die prägenden Wörter nur Ortsnamen
+     (PLZ-Ort, VG250-Gemeinde oder nächster OSM-Ortsknoten von Spielstätte bzw. Europlan-Platz), höchstens 1 km von der Straße
   6. Rückfall, als ungefähr markiert: Straßenmitte aus OSM, sonst PLZ-Mittelpunkt
   5b. Belagprüfung (nur Belag von fussball.de, nicht bei Handkorrektur): Hat der Europlan-Platz sicher den anderen
      Belag (Name/Link-Slug „Kunstrasen“, „KR“ …, sonst OSM-surface bis 40 m um den Punkt) – bei fussball.de-Kunstrasen
@@ -49,6 +52,8 @@ ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')
 DATA = os.path.expanduser('~/klobasa-de-data')
 DB = os.environ.get('KLOBASA_DB') or os.path.join(DATA, 'klobasa.sqlite')
 OSM = os.environ.get('OSM_DIR') or os.path.join(DATA, 'osm')
+VG250_GEM = os.path.join(DATA, 'vg250', 'x', 'vg250_ebenen_0101', 'VG250_GEM')   # BKG-Gemeinden (Ortsnamen-Erkennung)
+ORT_NAME_MAX = 1.0     # km: Namenstreffer nur über den Ortsnamen höchstens so weit von der eigenen Straße
 # Rohdaten aus Europlan/fussball.de nie ins (öffentliche) Repo: beide liegen in ~/klobasa-de-data
 EP_PATH = os.path.join(DATA, 'europlan', 'europlan_de.json')
 MANUAL_PATH = os.path.join(DATA, 'zuordnung_manuell.json')
@@ -76,7 +81,14 @@ STOP = {'sportplatz', 'sportanlage', 'spa', 'spo', 'stadion', 'platz', 'rasen', 
 # Allgemeine Wörter in Europlan-Platznamen (zählen nicht als prägend), dazu Artikel/Präpositionen
 ALLGEMEIN = {'sportplatz', 'sportanlage', 'stadion', 'platz', 'rasen', 'kunstrasen', 'nebenplatz', 'hauptplatz', 'rasenplatz',
              'kunstrasenplatz', 'am', 'an', 'auf', 'bei', 'beim', 'der', 'die', 'das', 'dem', 'den', 'des', 'im', 'in', 'zum', 'zur',
-             'und', 'vom', 'von'}
+             'und', 'vom', 'von',
+             # allgemeine Anlagenwörter
+             'waldsportplatz', 'sportzentrum', 'schulsportplatz', 'schulsportanlage', 'sportpark', 'sportgelaende',
+             'bezirkssportanlage', 'sportstaette', 'trainingsplatz', 'hartplatz', 'tennenplatz', 'kampfbahn',
+             # Vereinskürzel und Rechtsformen
+             'tsg', 'djk', 'sv', 'fc', 'tsv', 'sg', 'vfb', 'vfl', 'vfr', 'sc', 'fsv', 'spvgg', 'asv', 'bsc', 'ssv', 'tus', 'tv', 'tsc',
+             'sf', 'fv', 'ksv', 'esv', 'psv', 'bsg', 'spg', 'sgm', 'fsg', 'jsg', 'usv', 'lsv', 'ffc', 'sportfreunde', 'sportverein',
+             'turnverein', 'ev'}
 NAME_MAX = 5.0          # km: bis hierhin bleibt ein Europlan-Platz trotz Straßenregel, wenn sein Name passt
 
 def praegend(name):
@@ -362,7 +374,10 @@ def main():
             refs = street_parts(v) if (ref is sp and v.get('strasse_unsicher')) else [pc]
             # fest sortiert: Entfernung zum Bezugspunkt, dann Europlan-ID
             alle = sorted(cands.values(), key=lambda s: (round(km(pc[0], pc[1], s['lat'], s['lon']), 6), s['id']))
-            cands = [s for s in alle if min(km(r[0], r[1], s['lat'], s['lon']) for r in refs) <= rad
+            cands = [s for s in alle if (min(km(r[0], r[1], s['lat'], s['lon']) for r in refs) <= rad
+                                         or (ref is sp and name_passt(v['name'], s['name'])
+                                             and (strasse_km(v, s['lat'], s['lon']) or 99)
+                                             <= (ORT_NAME_MAX if nur_ortsname(v, s) else NAME_MAX)))
                      and not weit_von_strasse(v, s['lat'], s['lon'], s) and not other_place(v, s, oref)]
             if not cands:
                 # Rückfall: Platz des Heimvereins mit passendem Namen („Sportplatz Auerswalde“), eindeutig, bis 15 km
@@ -555,6 +570,51 @@ def main():
         if not pick and (len(near) == 1 or near[1][0] - near[0][0] > 0.15): pick = near[0][1]
         return pick
 
+    # Ortsnamen je Punkt: VG250-Gemeinde (Punkt im Polygon, UTM32) und nächster OSM-Ortsknoten bis 3 km
+    import shapefile, shapely
+    from pyproj import Transformer
+    _gem_r = shapefile.Reader(VG250_GEM, encoding='utf-8')
+    _gem = [(sr.record['GEN'], shapely.geometry.shape(sr.shape.__geo_interface__)) for sr in _gem_r.iterShapeRecords()
+            if sr.record['GF'] == 4]
+    _gem_tree = shapely.STRtree([g for _, g in _gem])
+    _to_utm = Transformer.from_crs('EPSG:4326', 'EPSG:25832', always_xy=True).transform
+    _orte = Grid([{'id': n, 'lat': la, 'lon': lo} for n, pts in osm_places_full.items() for la, lo in pts],
+                 lambda o: o['lat'], lambda o: o['lon'])
+    _ortsnamen_cache = {}
+    def ortsnamen_bei(la, lo):
+        k = (round(la, 4), round(lo, 4))
+        if k not in _ortsnamen_cache:
+            x, y = _to_utm(lo, la); pt = shapely.Point(x, y); out = set()
+            for i in _gem_tree.query(pt, predicate='within'):
+                out.add(_gem[int(i)][0])
+            near = _orte.near(la, lo, 3.0)
+            if near: out.add(near[0][1]['id'])
+            _ortsnamen_cache[k] = out
+        return _ortsnamen_cache[k]
+    def ortswoerter(v, s):
+        """Wörter aus Ort, Ortsteil und Gemeinde von Spielstätte (PLZ-Ort, Straßenpunkt) und Europlan-Platz."""
+        namen = {re.sub(r'/.*$', '', v['ort'] or '')}
+        teile = street_parts(v)
+        for la, lo in ([teile[0]] if teile else []) + [(s['lat'], s['lon'])]:
+            namen |= ortsnamen_bei(la, lo)
+        return {w for n in namen for w in re.sub(r'[^a-z0-9]+', ' ', fold(n)).split()}
+    def nur_ortsname(v, s):
+        """True: die prägenden Wörter des Europlan-Namens sind nur Ortsnamen („Sportzentrum Weilmünster“)."""
+        pw = praegend(s['name'])
+        return bool(pw) and pw <= ortswoerter(v, s)
+
+    def ep_name(v):
+        teile = street_parts(v)
+        if not teile: return None
+        ref = ort_point(v) or teile[0]
+        # nur Ortsname im Europlan-Namen: höchstens 1 km von der eigenen Straße
+        c = {s['id']: s for t in teile for _, s in egrid.near(t[0], t[1], NAME_MAX)
+             if name_passt(v['name'], s['name']) and not other_place(v, s, ref)
+             and not (nur_ortsname(v, s) and (strasse_km(v, s['lat'], s['lon']) or 99) > ORT_NAME_MAX)}
+        c = list(c.values())
+        if not c or not all(km(c[0]['lat'], c[0]['lon'], s['lat'], s['lon']) <= ANLAGE for s in c): return None
+        return gleiche_nummer(v, by_belag(c, v['belag']) if len(c) > 1 else c[0]) or c[0]
+
     ep_belag_cache = {}
     def ep_belag(s):
         """Belag eines Europlan-Platzes: Name oder Link-Slug („jahnsportplatz-kr“), sonst OSM-Fußballplatz bis 40 m. None = unbekannt."""
@@ -694,6 +754,12 @@ def main():
             if s:
                 set_(v, ep=s['id'], zh='entfernung'); st['5 Europlan Entfernung'] += 1
                 if v['kh'] != 'manuell': set_(v, lat=s['lat'], lon=s['lon'], kh='europlan')
+        # 5c. Europlan über Namen: noch kein Platz, Europlan-Platz bis 5 km von der eigenen Straße, alle prägenden Wörter
+        # seines Namens im Spielstätten-Namen, alle Treffer eine Anlage („Waldstadion“ für „Waldstadion Ellewick (Rasen1)“)
+        if v['ep'] is None and not man:
+            s = ep_name(v)
+            if s:
+                set_(v, ep=s['id'], lat=s['lat'], lon=s['lon'], kh='europlan', zh='name'); st['5c Europlan über Namen'] += 1
         belag_pruefung(v)  # 5b
         # 6. Rückfall (ungefähr): Straßenmitte, sonst PLZ-Mittelpunkt
         if v['lat'] is None:
