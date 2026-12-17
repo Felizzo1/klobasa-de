@@ -9,8 +9,9 @@ Reihenfolge:
      ein Schlüssel, der nur ein Ortsname ist, gilt nur bei genau einem passenden Europlan-Verein (inkl. Rechtsform) im Umkreis von 15 km.
      Gegenprobe: 1 km vom OSM-Platz an der Adresse, sonst 2 km von der eigenen Straße, sonst 3 km von der Ortsmitte,
      sonst 15 km vom PLZ-Mittelpunkt
-  Für 2, 3 (OSM-Platz nach Namen) und 5: Ein Platz über 1,5 km von der eigenen Straße (OSM-Straßenindex) gilt nicht, wenn
-  es an der Straße (unter 300 m) einen Europlan-Platz oder OSM-Fußballplatz gibt; sonst bleibt er.
+  Für 2 und 5: Ein Europlan-Platz über 1,5 km von der eigenen Straße (OSM-Straßenindex) gilt nicht, wenn es an der Straße
+  (unter 300 m) einen Europlan-Platz oder OSM-Fußballplatz gibt; sonst bleibt er. Für 3 (OSM-Platz nach Namen im PLZ-Gebiet)
+  gilt ein Platz über 1,5 km von der eigenen Straße nie.
   3. OSM: Fußballplatz bis 300 m von der Straße bzw. mit passendem Namen im PLZ-Gebiet
      (Flächen ab 3.000 m² bevorzugt, damit keine Bolzplätze oder Schulhöfe gewählt werden)
   4. Nominatim (Straße mit Hausnummer, höchstens 4 Anfragen pro Minute, dauerhafter Zwischenspeicher);
@@ -497,7 +498,9 @@ def main():
                 if v['belag'] != 'unbekannt':
                     hits = [p for p in hits if osm_belag(p['surface']) == v['belag']] or hits
                 h = hits[0]
-                if all(km(h['lat'], h['lon'], p['lat'], p['lon']) <= 1 for p in hits) and not weit_von_strasse(v, h['lat'], h['lon']):
+                # Namenstreffer über 1,5 km von der eigenen Straße gilt nie (trifft oft nur den Gemeindenamen, z. B. „Sportplatz
+                # Bad Endbach“ für „HP Bad Endbach-Bottenhorn“); dann lieber Europlan über den Verein oder die Straßenmitte
+                if all(km(h['lat'], h['lon'], p['lat'], p['lon']) <= 1 for p in hits) and not (strasse_km(v, h['lat'], h['lon']) or 0) > STRASSE_MAX:
                     return h
         # Ortsteil im Namen („Waldsportplatz Zabeltitz“): Fußballplatz im Umkreis seines Ortsknotens
         for la, lo in name_orte(v):
