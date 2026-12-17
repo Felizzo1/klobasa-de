@@ -10,7 +10,9 @@ Reihenfolge:
      Gegenprobe: 1 km vom OSM-Platz an der Adresse, sonst 2 km von der eigenen Straße, sonst 3 km von der Ortsmitte,
      sonst 15 km vom PLZ-Mittelpunkt
   Für 2 und 5: Ein Europlan-Platz über 1,5 km von der eigenen Straße (OSM-Straßenindex) gilt nicht, wenn es an der Straße
-  (unter 300 m) einen Europlan-Platz oder OSM-Fußballplatz gibt; sonst bleibt er. Für 3 (OSM-Platz nach Namen im PLZ-Gebiet)
+  (unter 300 m) einen Europlan-Platz oder OSM-Fußballplatz gibt; sonst bleibt er. Bis 5 km bleibt er auch, wenn alle prägenden
+  Wörter seines Namens (ohne Sportplatz, Sportanlage, Stadion, Platz, Rasen, Kunstrasen, Neben-/Hauptplatz, Nummern) im
+  Namen der Spielstätte stehen. Für 3 (OSM-Platz nach Namen im PLZ-Gebiet)
   gilt ein Platz über 1,5 km von der eigenen Straße nie.
   3. OSM: Fußballplatz bis 300 m von der Straße bzw. mit passendem Namen im PLZ-Gebiet
      (Flächen ab 3.000 m² bevorzugt, damit keine Bolzplätze oder Schulhöfe gewählt werden)
@@ -70,6 +72,25 @@ STOP = {'sportplatz', 'sportanlage', 'spa', 'spo', 'stadion', 'platz', 'rasen', 
         'in', 'str', 'strasse', 'weg', 'hauptplatz', 'nebenplatz', 'neu', 'alt', 'und', 'b', 'a', 'sp', 'sportstaette',
         'waldsportplatz', 'rasenpl', 'hartplatz', 'tenne', 'halle', 'sporthalle', 'kleinfeld', 'vereinsgelaende',
         'f', 'fussball', 'fussballplatz', 'arena', 'jahnsportplatz'}
+
+# Allgemeine Wörter in Europlan-Platznamen (zählen nicht als prägend), dazu Artikel/Präpositionen
+ALLGEMEIN = {'sportplatz', 'sportanlage', 'stadion', 'platz', 'rasen', 'kunstrasen', 'nebenplatz', 'hauptplatz', 'rasenplatz',
+             'kunstrasenplatz', 'am', 'an', 'auf', 'bei', 'beim', 'der', 'die', 'das', 'dem', 'den', 'des', 'im', 'in', 'zum', 'zur',
+             'und', 'vom', 'von'}
+NAME_MAX = 5.0          # km: bis hierhin bleibt ein Europlan-Platz trotz Straßenregel, wenn sein Name passt
+
+def praegend(name):
+    """Prägende Wörter eines Platznamens: ohne allgemeine Wörter, Nummern, Einzelbuchstaben und Sponsorzusatz
+    („Stadion Laumeskamp powered by Roessler“ -> {'laumeskamp'})."""
+    n = re.sub(r'\bpowered by\b.*$', ' ', fold(name or ''))
+    return {w for w in re.sub(r'[^a-z0-9]+', ' ', n).split()
+            if w not in ALLGEMEIN and not re.fullmatch(r'\d+[a-z]?|[a-z]\d*', w)}
+
+def name_passt(venue_name, ep_name):
+    """Alle prägenden Wörter des Europlan-Namens stehen im Spielstätten-Namen (als Wort oder, ab 4 Buchstaben, als Teil)."""
+    pw = praegend(ep_name)
+    vn = re.sub(r'[^a-z0-9]+', ' ', fold(venue_name or ''))
+    return bool(pw) and all(w in vn.split() or (len(w) >= 4 and w in vn) for w in pw)
 
 def toks(s):
     return {w for w in re.sub(r'[^a-z0-9]+', ' ', fold(s or '')).split() if len(w) > 2 and w not in STOP and not w.isdigit()}
@@ -340,14 +361,14 @@ def main():
             refs = street_parts(v) if (ref is sp and v.get('strasse_unsicher')) else [pc]
             alle = list(cands.values())
             cands = [s for s in alle if min(km(r[0], r[1], s['lat'], s['lon']) for r in refs) <= rad
-                     and not weit_von_strasse(v, s['lat'], s['lon']) and not other_place(v, s, oref)]
+                     and not weit_von_strasse(v, s['lat'], s['lon'], s) and not other_place(v, s, oref)]
             if not cands:
                 # Rückfall: Platz des Heimvereins mit passendem Namen („Sportplatz Auerswalde“), eindeutig, bis 15 km
                 # um Ort bzw. PLZ-Mitte (Gegenprobe wie im Bauplan) – wenn die Straße die Lage nicht eindeutig angibt
                 vt = toks(v['name']); weit = [r for r in (op, plz.get(v['plz'] or '')) if r]
                 cands = [s for s in alle if vt & toks(s['name']) and weit
                          and min(km(r[0], r[1], s['lat'], s['lon']) for r in weit) <= PLZ_RADIUS
-                         and not weit_von_strasse(v, s['lat'], s['lon']) and not other_place(v, s, oref)]
+                         and not weit_von_strasse(v, s['lat'], s['lon'], s) and not other_place(v, s, oref)]
                 if len({s['id'] for s in cands}) != 1:
                     continue
             pick = None
@@ -412,11 +433,15 @@ def main():
                                for t in street_parts(v))
         return v['str_alt']
 
-    def weit_von_strasse(v, la, lo):
+    def weit_von_strasse(v, la, lo, s=None):
         """True: Punkt über 1,5 km von der eigenen Straße UND dort gibt es eine bessere Alternative (Europlan- oder
-        OSM-Fußballplatz unter 300 m von der Straße). Ohne Alternative bleibt der Treffer (lange Straßen, Straßenindex ungenau)."""
+        OSM-Fußballplatz unter 300 m von der Straße). Ohne Alternative bleibt der Treffer (lange Straßen, Straßenindex ungenau).
+        Europlan-Platz s bis 5 km bleibt auch, wenn alle prägenden Wörter seines Namens im Spielstätten-Namen stehen
+        („Waldstadion“ für „Waldstadion Ellewick (Rasen1)“, nicht „Sportplatz Schulzentrum Kelheim“ für „Sportanlage Kelheim-SC“)."""
         d = strasse_km(v, la, lo)
-        return d is not None and d > STRASSE_MAX and strasse_alternative(v)
+        if d is None or d <= STRASSE_MAX or not strasse_alternative(v):
+            return False
+        return not (s and d <= NAME_MAX and name_passt(v['name'], s['name']))
 
     def size_pref(ps):
         """Flächen ab 3.000 m² zuerst, dann nur als Punkt erfasste Plätze, zuletzt kleine Flächen."""
@@ -521,7 +546,7 @@ def main():
     def ep_near(v):
         """Schritt 5: Europlan-Platz bis 300 m um die Koordinaten, mehrere: Belag, sonst der nächste eindeutige."""
         near = [(d, s) for d, s in egrid.near(v['lat'], v['lon'], EP_RADIUS)
-                if not weit_von_strasse(v, s['lat'], s['lon']) and not other_place(v, s, ort_point(v) or (v['lat'], v['lon']))]
+                if not weit_von_strasse(v, s['lat'], s['lon'], s) and not other_place(v, s, ort_point(v) or (v['lat'], v['lon']))]
         if not near: return None
         cands = [s for _, s in near]
         pick = by_belag(cands, v['belag']) if len(cands) > 1 else cands[0]
