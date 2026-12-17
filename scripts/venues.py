@@ -21,7 +21,8 @@ Reihenfolge:
   5. Europlan über Entfernung (300 m) für alles mit Koordinaten aus 3 oder 4
   5c. Europlan über Namen (ohne Platz nach 2–5): Europlan-Platz bis 5 km von der eigenen Straße, dessen prägende Wörter alle im
      Namen der Spielstätte stehen; alle Treffer müssen eine Anlage (250 m) sein. Sind die prägenden Wörter nur Ortsnamen
-     (PLZ-Ort, VG250-Gemeinde oder nächster OSM-Ortsknoten von Spielstätte bzw. Europlan-Platz), höchstens 1 km von der Straße
+     (PLZ-Ort, VG250-Gemeinde oder nächster OSM-Ortsknoten von Spielstätte bzw. Europlan-Platz), höchstens 1 km von der Straße,
+     und der Belag muss passen (Rasen/Kunstrasen/Hartplatz; sonst anderer Platz der Anlage mit passendem Belag oder verwerfen)
   6. Rückfall, als ungefähr markiert: Straßenmitte aus OSM, sonst PLZ-Mittelpunkt
   5b. Belagprüfung (nur Belag von fussball.de, nicht bei Handkorrektur): Hat der Europlan-Platz sicher den anderen
      Belag (Name/Link-Slug „Kunstrasen“, „KR“ …, sonst OSM-surface bis 40 m um den Punkt) – bei fussball.de-Kunstrasen
@@ -99,10 +100,19 @@ def praegend(name):
             if w not in ALLGEMEIN and not re.fullmatch(r'\d+[a-z]?|[a-z]\d*', w)}
 
 def name_passt(venue_name, ep_name):
-    """Alle prägenden Wörter des Europlan-Namens stehen im Spielstätten-Namen (als Wort oder, ab 4 Buchstaben, als Teil)."""
+    """Alle prägenden Wörter des Europlan-Namens stehen im Spielstätten-Namen, als ganzes Wort, Bindestrich-Teil oder
+    zusammengeschrieben mit Nachbarwörtern („Laubuseschbach“ in „Weilmünster-Laubuseschbach“, „Jahn-Stadion“ in
+    „Jahnstadion“, aber nicht „Neckar“ in „Neckarelz“)."""
     pw = praegend(ep_name)
-    vn = re.sub(r'[^a-z0-9]+', ' ', fold(venue_name or ''))
-    return bool(pw) and all(w in vn.split() or (len(w) >= 4 and w in vn) for w in pw)
+    vw = set(re.sub(r'[^a-z0-9]+', ' ', fold(venue_name or '')).split())
+    # zusammengeschrieben: aufeinanderfolgende Europlan-Wörter ergeben ein Wort der Spielstätte
+    # („Jahn-Stadion“ = „Jahnstadion“, „Säbener Straße“ = „Säbenerstraße“), nie ein Wortteil („Neckar“ ≠ „Neckarelz“)
+    ew = re.sub(r'[^a-z0-9]+', ' ', re.sub(r'\bpowered by\b.*$', ' ', fold(ep_name or ''))).split()
+    drin = set(w for w in ew if w in vw)
+    for i in range(len(ew)):
+        for j in range(i + 2, min(len(ew), i + 4) + 1):
+            if ''.join(ew[i:j]) in vw: drin.update(ew[i:j])
+    return bool(pw) and pw <= drin
 
 def toks(s):
     return {w for w in re.sub(r'[^a-z0-9]+', ' ', fold(s or '')).split() if len(w) > 2 and w not in STOP and not w.isdigit()}
@@ -615,6 +625,29 @@ def main():
         if not c or not all(km(c[0]['lat'], c[0]['lon'], s['lat'], s['lon']) <= ANLAGE for s in c): return None
         return gleiche_nummer(v, by_belag(c, v['belag']) if len(c) > 1 else c[0]) or c[0]
 
+    HART = ('gravel', 'fine_gravel', 'clay', 'dirt', 'ground', 'compacted', 'sand', 'earth', 'pebblestone')
+    def belag_ort(v, s):
+        """Belagprüfung für Namenstreffer nur über den Ortsnamen: Europlan-Belag bekannt und anders als der der Spielstätte
+        (Rasen, Kunstrasen, Hartplatz) -> A anderer Europlan-Platz der Anlage mit passendem Belag, B OSM-Platz der Anlage
+        mit passendem Belag (Pin dorthin, Link „Europlan (Anlage)“), sonst Treffer verwerfen (None). Rückgabe: Änderungen."""
+        vb = 'hart' if (v['platzart'] or '').lower() == 'hartplatz' else v['belag']
+        eb = ep_belag(s)
+        if vb not in ('rasen', 'kunstrasen', 'hart') or eb is None or eb == vb:
+            return {}
+        alt = [x for _, x in egrid.near(s['lat'], s['lon'], ANLAGE) if x['id'] != s['id'] and ep_belag(x) == vb
+               and not other_place(v, x, ort_point(v) or (s['lat'], s['lon']))]
+        if alt:
+            x = alt[0]; st['5c Ortsname: anderer Europlan-Platz (Belag)'] += 1
+            return dict(ep=x['id'], lat=x['lat'], lon=x['lon'], kh='europlan', zh='name+belag')
+        ob = lambda p: 'hart' if (p['surface'] or '').lower() in HART else osm_belag(p['surface'])
+        osm = [p for _, p in pgrid.near(s['lat'], s['lon'], ANLAGE) if ob(p) == vb
+               and (not p['sport'] or 'soccer' in p['sport']) and (p['flaeche'] == 0 or p['flaeche'] >= 1000)]
+        if osm:
+            p = osm[0]; st['5c Ortsname: OSM-Platz, Europlan (Anlage)'] += 1
+            return dict(ep=None, anl=s['id'], lat=p['lat'], lon=p['lon'], kh='osm_platz', osm=p['id'], zh='anlage_belag')
+        st['5c Ortsname: verworfen (Belag)'] += 1
+        return None
+
     ep_belag_cache = {}
     def ep_belag(s):
         """Belag eines Europlan-Platzes: Name oder Link-Slug („jahnsportplatz-kr“), sonst OSM-Fußballplatz bis 40 m. None = unbekannt."""
@@ -758,8 +791,10 @@ def main():
         # seines Namens im Spielstätten-Namen, alle Treffer eine Anlage („Waldstadion“ für „Waldstadion Ellewick (Rasen1)“)
         if v['ep'] is None and not man:
             s = ep_name(v)
-            if s:
-                set_(v, ep=s['id'], lat=s['lat'], lon=s['lon'], kh='europlan', zh='name'); st['5c Europlan über Namen'] += 1
+            ch = belag_ort(v, s) if s and nur_ortsname(v, s) else {}
+            if s and ch is not None:
+                set_(v, ep=s['id'], lat=s['lat'], lon=s['lon'], kh='europlan', zh='name'); set_(v, **ch)
+                st['5c Europlan über Namen'] += 1
         belag_pruefung(v)  # 5b
         # 6. Rückfall (ungefähr): Straßenmitte, sonst PLZ-Mittelpunkt
         if v['lat'] is None:
