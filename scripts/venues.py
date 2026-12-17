@@ -138,7 +138,8 @@ class Grid:
                 for it in self.g.get((cy + dy, cx + dx), ()):
                     d = km(la, lo, self.lat(it), self.lon(it))
                     if d <= r: out.append((d, it))
-        return sorted(out, key=lambda x: x[0])
+        # fest sortiert: Entfernung, dann ID, dann Lage (OSM-Plätze haben keine ID); Gleichstand nie von der Einfügereihenfolge abhängig
+        return sorted(out, key=lambda x: (round(x[0], 6), str(x[1].get('id') or ''), self.lat(x[1]), self.lon(x[1])))
 
 def main():
     ap = argparse.ArgumentParser()
@@ -217,7 +218,7 @@ def main():
     for sid, ks in staffel_keys.items():
         cnt = Counter(j for k in ks for j in lg_by_key.get(k, ()))
         if cnt:
-            j, ov = cnt.most_common(1)[0]
+            j, ov = min(cnt.items(), key=lambda x: (-x[1], x[0]))   # meiste gemeinsame Vereine, dann kleinste Liga-Nr.
             if ov >= 3 and ov >= 0.5 * min(len(ks), len(leagues[j])): staffel_league[sid] = j
     manual = {}
     if os.path.exists(MANUAL_PATH):
@@ -359,7 +360,8 @@ def main():
             if prior: cands.setdefault(prior['id'], prior)
             # Straße als Bezug: bei mehreren gleichnamigen Teilen zählt der nächste Teil
             refs = street_parts(v) if (ref is sp and v.get('strasse_unsicher')) else [pc]
-            alle = list(cands.values())
+            # fest sortiert: Entfernung zum Bezugspunkt, dann Europlan-ID
+            alle = sorted(cands.values(), key=lambda s: (round(km(pc[0], pc[1], s['lat'], s['lon']), 6), s['id']))
             cands = [s for s in alle if min(km(r[0], r[1], s['lat'], s['lon']) for r in refs) <= rad
                      and not weit_von_strasse(v, s['lat'], s['lon'], s) and not other_place(v, s, oref)]
             if not cands:
@@ -387,7 +389,7 @@ def main():
             else: ambig += 1
         if not votes:
             return None, 'mehrdeutig' if ambig else 'kein Verein'
-        sid, n = votes.most_common(1)[0]
+        sid, n = min(votes.items(), key=lambda x: (-x[1], x[0]))   # meiste Stimmen, dann kleinste Europlan-ID
         if n >= 0.6 * sum(votes.values()):
             return EP_BY_ID[sid], None
         return None, 'mehrdeutig'
@@ -461,7 +463,7 @@ def main():
             if b and v['belag'] != 'unbekannt': sc += 1.5 if b == v['belag'] else -1.5
             if p['art'] != 'pitch': sc -= 0.5
             return sc
-        return max(near, key=score)[1] if near else None
+        return min(near, key=lambda dp: (-score(dp), dp[0], dp[1]['lat'], dp[1]['lon']))[1] if near else None
 
     def name_orte(v):
         """Ortsknoten zu Ortsnamen im Namen der Spielstätte, die nicht der Ort der Adresse sind
@@ -535,7 +537,7 @@ def main():
                 pool = named or near
                 if v['belag'] != 'unbekannt':
                     pool = [x for x in pool if osm_belag(x[1]['surface']) == v['belag']] or pool
-                d, p = min(pool, key=lambda x: x[0])
+                d, p = min(pool, key=lambda x: (x[0], x[1]['lat'], x[1]['lon']))
                 # nicht weit weg von der (eindeutigen) Straße der Adresse
                 if teile and not v.get('strasse_unsicher') and km(p['lat'], p['lon'], teile[0][0], teile[0][1]) > 1.0:
                     continue
