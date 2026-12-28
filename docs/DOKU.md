@@ -20,6 +20,15 @@ dargestellt werden und was noch offen ist.
 - **Ligennamen:** Ein führendes Kürzel nur durch die eindeutige Spielklasse aus dem Menü ersetzen. Regionalkürzel
   (KL, DOB …) bleiben. Bei KOL gewinnt der Name.
 
+### Testspiele
+
+- Eigene Tabellen (`testspiel_listen`, `testspiele`) und eigene Pakete (`<AGS>-test`), damit Ligadaten, Ligaebenen und
+  Europlan-Zuordnung unberührt bleiben. Die Seite lädt sie nur bei eingeschaltetem Knopf (Standard: aus).
+- Zwei Quellen: Testspiel-Listen je Kreis/Bezirk/Land für die nächsten 30 Tage über die Druckansicht (der normale
+  Spielplan zeigt dort nur 30 Spiele) und die ohnehin geholten Vereinsspielpläne für später.
+- Hallenspiele und Turniere werden erst in `preprocess.py` aussortiert, Turniernamen nur ohne Team-ID („HT 16“ ist ein Verein).
+- Bayern: fussball.de nennt für viele Testspiele keinen Ort.
+
 ### Design-Entscheidungen, die bleiben
 
 - Die gemeinsame Seite (Deutschland und Tschechien) heißt Klobása-Planer.

@@ -5,6 +5,7 @@
 
 Ausgabe in DIR (Standard ~/klobasa-de-data/build/daten):
   index.enc / index.json             Stand, Länder, Kreise, Paketliste mit Größen
+  <AGS>-test.enc                     Testspiele je Bundesland (ganzer Zeitraum), lädt die Seite nur bei eingeschaltetem Filter
   <AGS>-6w.enc, <AGS>-rest.enc       je Bundesland (AGS = Landesschlüssel, Sachsen 14); Inhalt gzip-JSON, AES-GCM (fczcrypt)
 Verschlüsselt wird mit KLOBASA_PASSWORT (aus ~/.config/klobasa-de/env). --klartext schreibt zusätzlich .json (nur zum Testen
 lokal, nie veröffentlichen).
@@ -17,7 +18,7 @@ Veröffentlicht werden nur Staffeln der Verbände in KLOBASA_MANDANTEN (Umgebung
 „alle“ = bundesweit). So bleiben Länder aus der Erstbefüllung unsichtbar, bis sie täglich aufgefrischt werden.
 
 Paketformat (Arrays, damit es klein bleibt):
-  comps   [name, kat (0 Herren, 1 Frauen, 2 Kleinfeld/7er/9er), ebene (0 = unbekannt), staffel_id, spielklasse]
+  comps   [name, kat (0 Herren, 1 Frauen, 2 Kleinfeld/7er/9er), ebene (0 = unbekannt), staffel_id, spielklasse, art des Wettbewerbs (nur Testspiele: 2)]
   teams   [name]
   places  [name, lat, lon, kreis, land, ep_href, ep_name, ungefähr (0/1), belag (1 Rasen, 2 Kunstrasen, 4 Hartplatz, 0 unbekannt),
            adresse, anlage_href, anlage_name, platzart]
@@ -120,6 +121,21 @@ def liga_name(name, spielklasse=''):
     if n.lower() in ('liga', 'klasse', 'oberliga') and spielklasse and spielklasse.lower() != n.lower():
         n = spielklasse                                          # nur Sponsor + Allerweltswort: Spielklasse nehmen
     return n or name
+
+# Testspiele: Hallenspiele und Turniere (Gegner „Hallenturnier Frauen“) gehören nicht auf die Seite.
+# Ü-Teams und Jugend haben eine andere Mannschaftsart und werden gar nicht erst geholt; „Herren gegen U19“ bleibt.
+HALLE = re.compile(r'(?i)(?<!an der )(?<!an der sport)(?:\w+halle|[\w.]+-halle)\b|soccer|futsal|hallen')
+FREIPLATZ = re.compile(r'(?i)rasen|platz|stadion|sportanlage|sportpark|kampfbahn')
+KEIN_TEAM = re.compile(r'(?i)turnier|cup\b|masters?\b|meisterschaft|hallen|futsal|spielfrei|\bn\.?\s?n\.?$|trainingslager|budenzauber|mannschaften\b|'
+                       r'\bteams\b|\bHTU?\b|\bHKM\b|runde\b|\buhr\b|noch offen|in planung|trainingsmannschaft|pokal de[sr]|,.*,')
+
+def testspiel_raus(heim, gast, ort, platzart, echte_teams):
+    """Grund zum Aussortieren oder None. „Kunstrasen an der Sporthalle“ ist ein Freiplatz, „Sporthalle Kellen“ nicht."""
+    # Turniere sind freier Text ohne Team-ID; mit zwei IDs nie nach dem Namen aussortieren (Hamburg: „HT 16“)
+    if not echte_teams and (KEIN_TEAM.search(heim) or KEIN_TEAM.search(gast)): return 'turnier'
+    if (platzart or '').lower() == 'halle': return 'halle'
+    if not platzart and ort and HALLE.search(ort) and not FREIPLATZ.search(ort): return 'halle'
+    return None
 
 def main():
     ap = argparse.ArgumentParser()
@@ -241,6 +257,42 @@ def main():
                              sid, int(vq == 'geschaetzt'), verlegt or ''])
         stats['spiele'] += 1
 
+    # ---- Testspiele: eigene Pakete je Land. Ohne eigenen Ort gilt der letzte bekannte Heimplatz als Schätzung.
+    ts = {'spiele': 0, 'ohne_ort': 0, 'doppelt': 0}
+    gesehen = set()
+    for (sid, dat, zeit, heim, gast, status, vk, vk_heim, verlegt, art, mand, geb, sk, pa, ids) in c.execute('''
+            SELECT t.spiel_id, t.datum, t.zeit, t.heim, t.gast, t.status, t.spielstaette, h.spielstaette, t.verlegt_vom, t.art, t.mandant,
+                   t.gebiet, t.spielklasse, t.platzart,
+                   t.heim_id IS NOT NULL AND t.gast_id IS NOT NULL
+            FROM testspiele t LEFT JOIN team_heimplatz h ON h.team_id=t.heim_id
+            WHERE t.datum >= ? AND t.status IN ('normal','abgesetzt','ausgefallen','nichtantritt')
+            ORDER BY t.datum, t.zeit, t.spielstaette IS NULL, t.spiel_id''', (today.isoformat(),)):
+        if frei != 'alle' and mand and mand not in frei:
+            continue
+        geschaetzt = not vk and vk_heim
+        v = venues.get(vk or vk_heim)
+        grund = testspiel_raus(heim, gast, v[0] if v else '', pa or (v[12] if v else ''), ids)
+        doppel = (dat, frozenset((heim, gast)), status)   # beide Vereine haben dasselbe Spiel eingetragen
+        if not grund and doppel in gesehen: grund = 'doppelt'
+        if grund:
+            ts[grund] = ts.get(grund, 0) + 1; continue
+        gesehen.add(doppel)
+        land = laender[v[4]][1] if v and v[4] >= 0 else MANDANT_LAND.get(mand)
+        if not land:
+            continue
+        P = packs.setdefault((land, 'test'), {'comps': [], 'teams': [], 'places': [], 'matches': [], '_c': {}, '_t': {}, '_p': {}})
+        def idt(kind, key, val):
+            m = P['_' + kind[0]]
+            if key not in m:
+                m[key] = len(P[kind]); P[kind].append(val)
+            return m[key]
+        ci = idt('comps', art, ['Testspiel', 0 if art == 'Herren' else 1, 0, '', 'Freundschaftsspiel', 2])
+        pi = idt('places', vk or vk_heim, v) if v and v[1] is not None else -1
+        if pi < 0: ts['ohne_ort'] += 1
+        P['matches'].append([ci, dat + 'T' + (zeit or ''), idt('teams', heim, heim), idt('teams', gast, gast), STATUS[status], pi,
+                             sid, int(bool(geschaetzt)), verlegt or ''])
+        ts['spiele'] += 1
+
     # ---- schreiben
     run = c.execute('SELECT start, ende, abrufe, fehler, abbruch FROM laeufe WHERE ende IS NOT NULL ORDER BY id DESC LIMIT 1').fetchone()
     saison = c.execute("SELECT saison FROM staffeln WHERE im_menue=1 LIMIT 1").fetchone()[0]
@@ -265,12 +317,14 @@ def main():
     index = {'generated': datetime.now().astimezone().isoformat(timespec='seconds'), 'saison': saison, 'nah_bis': nah,
              'laender': [list(x) for x in laender], 'kreise': kreise, 'pakete': plist,
              'lauf': {'ende': run[1], 'abrufe': run[2], 'fehler': run[3], 'abbruch': run[4]} if run else None,
-             'spiele': stats['spiele']}
+             'spiele': stats['spiele'], 'testspiele': ts['spiele']}
     write('index', index)
     for p in plist:
         print(f"{p['datei']:10} {p['spiele']:6} Spiele  {p['bytes'] / 1024:7.0f} KB gzip  ({p['roh'] / 1024:.0f} KB roh)  {p['von']}–{p['bis']}")
     print(f"{stats['spiele']} Spiele, {stats['ohne_ort']} ohne Spielort, {len(stats['ohne_ebene'])} Spielklassen ohne Ebene, "
           f"{time.time() - t0:.1f} s -> {a.out}")
+    print(f"Testspiele: {ts['spiele']}, {ts['ohne_ort']} ohne Spielort; aussortiert: " +
+          ', '.join(f'{k} {v}' for k, v in ts.items() if k not in ('spiele', 'ohne_ort')))
     print(f"Ligatyp-Prüfliste: {len(raus)} Staffeln, {sum(v[2] for v in raus.values())} Spiele "
           f"({'ausgefiltert' if filtern else 'nur gelistet'}) -> logs/ligatyp_pruefliste.tsv")
 

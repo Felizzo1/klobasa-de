@@ -295,6 +295,7 @@ header .meta .short{display:none}
       <div class="chips" id="kinds">
         <button class="chip" type="button" data-k="0" aria-pressed="true">Ligaspiele</button>
         <button class="chip" type="button" data-k="1" aria-pressed="true" title="Pokalspiele gibt es bisher nur für Tschechien">Pokalspiele</button>
+        <button class="chip" type="button" data-k="2" aria-pressed="false" title="Freundschaftsspiele, bisher nur für Deutschland. Termine und Orte ändern sich oft kurzfristig.">Testspiele</button>
       </div>
     </fieldset>
 
@@ -414,14 +415,14 @@ const setMeta=()=>{ $('#meta').innerHTML='<span class="long">Saison '+IX.saison.
 setMeta();
 
 // Gesamtbestand aus allen geladenen Paketen (Indizes je Paket werden verschoben)
-// comps  [name, kat (0 Herren, 1 Frauen, 2 Kleinfeld), ebene, staffel/id, spielklasse, land 'de'|'cz', pokal 0/1, fotbal.cz-Wettbewerb]
+// comps  [name, kat (0 Herren, 1 Frauen, 2 Kleinfeld), ebene, staffel/id, spielklasse, land 'de'|'cz', 0 Liga / 1 Pokal / 2 Testspiel, fotbal.cz-Wettbewerb]
 // places [… wie im DE-Paket …, 13 land, 14 CZ-Ortsgüte (fotbal: 0 Vereinssitz, 1 OSM-Platz, 2 Ortsmitte, 3 geschätzt)]
 // matches[… wie im DE-Paket …, 9 Ergebnis (nur CZ)]
 const C=[], T=[], P=[], M=[];
 const loaded=new Set(), loading=new Map();
 function addPack(d){
   const oc=C.length, ot=T.length, op=P.length;
-  for(const c of d.comps) C.push([c[0],c[1],c[2],c[3],c[4],'de',0,'']);
+  for(const c of d.comps) C.push([c[0],c[1],c[2],c[3],c[4],'de',c[5]||0,'']);
   T.push(...d.teams); for(const p of d.places) P.push([...p.slice(0,13),'de',0]);
   for(const m of d.matches){ M.push([m[0]+oc,m[1],m[2]+ot,m[3]+ot,m[4],m[5]>=0?m[5]+op:-1,m[6],m[7],m[8],'']); }
 }
@@ -498,7 +499,7 @@ function loadCZ(){
 }
 // Welche Pakete braucht die aktuelle Auswahl? Nur die gewählte Region (Land, Kreis) bzw. die Länder im Umkreis oder im
 // Kartenausschnitt; „Rest der Saison“ nur bei Zeitraum über 6 Wochen hinaus. viewBounds = Kartenausschnitt (null = alles).
-let viewBounds=null, LBOX=null;
+let viewBounds=null, LBOX=null, userView=false;   // userView: Ausschnitt von Hand gewählt
 const CZ_BOX=L.latLngBounds([48.55,12.09],[51.06,18.86]);
 const areaBounds=()=>S.center?L.latLng(S.center.lat,S.center.lon).toBounds(S.radius*2000):viewBounds;
 function neededLands(){
@@ -511,7 +512,7 @@ function neededLands(){
 }
 function neededPacks(){
   const lands=neededLands(), rest=!S.to||S.to>IX.nah_bis;
-  return IX.pakete.filter(p=>lands.includes(p.land)&&(p.teil==='6w'||rest)).map(p=>p.datei);
+  return IX.pakete.filter(p=>lands.includes(p.land)&&(p.teil==='test'?S.tests:p.teil==='6w'||rest)).map(p=>p.datei);
 }
 const czNeeded=()=>S.ctry==='cz'||(S.ctry==='all'&&S.land<0&&S.kreis<0&&(!areaBounds()||areaBounds().intersects(CZ_BOX)));
 const missingPacks=()=>neededPacks().some(n=>!loaded.has(n))||(czNeeded()&&!czPromise);
@@ -530,13 +531,13 @@ async function ensurePacks(){
 // ---------- Zustand ----------
 const LV=[1,2,3,4,5,6,7,8,9,10,11,12,13,0];
 // Gebiet: ctry 'all' | 'de' | 'cz'; land/kreis = Index in LAENDER/KREISE (gemerkt wird der Name, weil CZ-Gebiete erst später dazukommen)
-const S={from:'',to:'',cats:new Set([0,1]),surf:new Set([0,1,2,4]),levels:new Set(LV),ctry:'all',land:-1,kreis:-1,landName:'',kreisName:'',leagues:true,cups:true,center:null,radius:25,q:'',off:false,hidePast:false,tFrom:0,tTo:3};
+const S={from:'',to:'',cats:new Set([0,1]),surf:new Set([0,1,2,4]),levels:new Set(LV),ctry:'all',land:-1,kreis:-1,landName:'',kreisName:'',leagues:true,cups:true,tests:false,center:null,radius:25,q:'',off:false,hidePast:false,tFrom:0,tTo:3};
 const ersterBesuch=!lsGet('wp-filter');
 if(ersterBesuch){ S.ctry='de'; S.landName='Sachsen'; }   // erster Besuch: Sachsen; danach die zuletzt gewählte Region bzw. der Umkreis
 try{ const s=JSON.parse(lsGet('wp-filter')||'null'); if(s){ S.cats=new Set(s.cats); if(Array.isArray(s.surf)) S.surf=new Set(s.surf); S.levels=new Set(s.levels); S.radius=s.radius||25;
-  if(['all','de','cz'].includes(s.ctry)) S.ctry=s.ctry; S.landName=s.landName||''; S.kreisName=s.kreisName||''; S.leagues=s.leagues!==false; S.cups=s.cups!==false; S.center=s.center||null; S.off=!!s.off; S.hidePast=!!s.hidePast; } }catch(e){}
+  if(['all','de','cz'].includes(s.ctry)) S.ctry=s.ctry; S.landName=s.landName||''; S.kreisName=s.kreisName||''; S.leagues=s.leagues!==false; S.cups=s.cups!==false; S.tests=s.tests===true; S.center=s.center||null; S.off=!!s.off; S.hidePast=!!s.hidePast; } }catch(e){}
 const save=()=>lsSet('wp-filter',JSON.stringify({cats:[...S.cats],surf:[...S.surf],levels:[...S.levels],radius:S.radius,ctry:S.ctry,
-  landName:S.land>=0?LAENDER[S.land][0]:'',kreisName:S.kreis>=0?KREISE[S.kreis][0]:'',leagues:S.leagues,cups:S.cups,center:S.center,off:S.off,hidePast:S.hidePast}));
+  landName:S.land>=0?LAENDER[S.land][0]:'',kreisName:S.kreis>=0?KREISE[S.kreis][0]:'',leagues:S.leagues,cups:S.cups,tests:S.tests,center:S.center,off:S.off,hidePast:S.hidePast}));
 
 // ---------- Zeitraum ----------
 function setQuick(q){
@@ -565,7 +566,7 @@ allLv.onclick=()=>{ S.levels=new Set(LV); syncLv(); render(); }; $('#levels').ap
 LV.filter(l=>l).forEach(l=>{ const b=document.createElement('button'); b.type='button'; b.className='chip'; b.dataset.l=l; b.textContent=l; b.title='Ebene '+l; b.onclick=()=>{ S.levels.has(l)?S.levels.delete(l):S.levels.add(l); syncLv(); render(); }; $('#levels').appendChild(b); });
 function syncLv(){ document.querySelectorAll('#levels .chip[data-l]').forEach(b=>b.setAttribute('aria-pressed',S.levels.has(+b.dataset.l))); allLv.setAttribute('aria-pressed',LV.every(l=>S.levels.has(l))); }
 syncLv();
-document.querySelectorAll('#kinds .chip').forEach(b=>{ const k=b.dataset.k==='1'?'cups':'leagues'; b.setAttribute('aria-pressed',S[k]); b.onclick=()=>{ S[k]=!S[k]; b.setAttribute('aria-pressed',S[k]); render(); }; });
+document.querySelectorAll('#kinds .chip').forEach(b=>{ const k=['leagues','cups','tests'][+b.dataset.k]; b.setAttribute('aria-pressed',S[k]); b.onclick=()=>{ S[k]=!S[k]; b.setAttribute('aria-pressed',S[k]); render(!userView); }; });   // Ausschnitt passt sich an, solange die Karte nicht von Hand bewegt wurde
 document.querySelectorAll('#surf .chip').forEach(b=>{ const k=+b.dataset.s; b.setAttribute('aria-pressed',S.surf.has(k)); b.onclick=()=>{ S.surf.has(k)?S.surf.delete(k):S.surf.add(k); b.setAttribute('aria-pressed',S.surf.has(k)); render(); }; });
 
 // ---------- Gebiet ----------
@@ -782,7 +783,7 @@ function filtered(){
     const dt=m[1]; if(dt<from||dt>to) continue;
     const c=C[m[0]]; if(!S.cats.has(c[1])) continue;
     if(S.ctry!=='all'&&c[5]!==S.ctry) continue;
-    if(c[6]?!S.cups:!S.leagues) continue;
+    if(!(c[6]===2?S.tests:c[6]?S.cups:S.leagues)) continue;
     if(m[4]&&!S.off) continue;
     const past=dt.length>10?dt<cutStr:dt<today;  // Anstoß über 60 min vorbei (vorher: „läuft“)
     if(past&&S.hidePast) continue;
@@ -822,6 +823,7 @@ const mapVisible=()=>$('#map').offsetWidth>0;
 async function render(fit){
   save();
   const seq=++renderSeq;
+  if(fit) userView=false;
   if(fit) viewBounds=S.center?L.latLng(S.center.lat,S.center.lon).toBounds(S.radius*2000):null;  // Region neu: Ausschnitt folgt der Auswahl
   if(await ensurePacks()&&seq!==renderSeq) return;  // neuere Auswahl inzwischen
   if(seq!==renderSeq) return;
@@ -874,7 +876,7 @@ function drawView(){
 function rowHtml([m,km,past]){
   const c=C[m[0]], p=m[5]>=0?P[m[5]]:null;
   return '<div class="m'+(m[4]?' off':'')+(past?' past':'')+'" data-p="'+m[5]+'"><span class="t">'+(tkey(m)||'–')+'</span><span class="teams">'+esc(T[m[2]])+' – '+esc(T[m[3]])+(m[9]?' <span class="sc">'+esc(m[9])+'</span>':'')+'</span>'+
-     '<span class="sub">'+(S.ctry==='all'?'<span class="flag">'+c[5].toUpperCase()+'</span>':'')+lvlBadge(c)+'<span>'+esc(c[0])+(c[1]===1&&c[5]==='de'?' (Frauen)':'')+(c[6]?' (Pokal)':'')+'</span>'+(p?'<span>'+esc(p[0])+(BELAG[p[8]]&&!/rasen|hart/i.test(p[0])?' · '+BELAG[p[8]]:'')+(km!==null?' · '+km.toFixed(0)+' km':'')+'</span>':'')+tags(m,p)+epLinks(p,T[m[2]])+gmLink(p)+mLink(m)+'</span></div>';
+     '<span class="sub">'+(S.ctry==='all'?'<span class="flag">'+c[5].toUpperCase()+'</span>':'')+lvlBadge(c)+'<span>'+esc(c[0])+(c[1]===1&&c[5]==='de'?' (Frauen)':'')+(c[6]===1?' (Pokal)':'')+'</span>'+(p?'<span>'+esc(p[0])+(BELAG[p[8]]&&!/rasen|hart/i.test(p[0])?' · '+BELAG[p[8]]:'')+(km!==null?' · '+km.toFixed(0)+' km':'')+'</span>':'')+tags(m,p)+epLinks(p,T[m[2]])+gmLink(p)+mLink(m)+'</span></div>';
 }
 const moreIO=new IntersectionObserver(es=>{ if(es.some(e=>e.isIntersecting)) appendRows(); },{rootMargin:'800px 0px'});
 function appendRows(){
@@ -1020,7 +1022,7 @@ map.on('zoomend',()=>{ map.getPane('markerPane').style.visibility=''; if(mapVisi
 // Vom Programm verschobene Karte (Popup schiebt sich ins Bild, Sprung aus der Liste) ändert den Listenfilter nicht.
 // Nutzereingaben (Ziehen, Mausrad, Zwei-Finger-Zoom, Doppelklick, Zoomknöpfe, Cluster antippen) heben das sofort auf.
 let mvT=null, progBis=0;
-const progMove=()=>{ progBis=Date.now()+1500; }, userMove=()=>{ progBis=0; };
+const progMove=()=>{ progBis=Date.now()+1500; }, userMove=()=>{ progBis=0; userView=true; };
 map.on('autopanstart',progMove); map.on('dragstart',userMove);
 { const c=map.getContainer(); c.addEventListener('wheel',userMove,{passive:true}); c.addEventListener('dblclick',userMove);
   c.addEventListener('touchstart',e=>{ if(e.touches.length>1) userMove(); },{passive:true});
@@ -1053,7 +1055,7 @@ const syncFilters=()=>{ $('#filters').open=!mq.matches; }; syncFilters(); mq.add
 setQuick('we');
 let karte=null; try{ karte=JSON.parse(lsGet('kde-karte')||'null'); }catch(e){}
 const ganz=S.land<0&&S.kreis<0&&!S.center&&!S.landName&&!S.kreisName;
-if(ganz&&karte&&karte.b){ viewBounds=L.latLngBounds(karte.b); map.setView(karte.c,karte.z); }
+if(ganz&&karte&&karte.b){ userView=true; viewBounds=L.latLngBounds(karte.b); map.setView(karte.c,karte.z); }
 await ensurePacks();
 if(!filtered().length) setQuick('30');
 render(!(ganz&&karte&&karte.b));

@@ -30,6 +30,10 @@ DATA = os.path.expanduser('~/klobasa-de-data')
 DB = os.path.join(DATA, 'klobasa.sqlite')
 ARTEN = ('Herren', 'Frauen')
 COMPTYPE = '1'  # Meisterschaft
+COMPTYPE_TEST = '70'              # Freundschaftsspiele (eigene Tabellen testspiel_listen/testspiele, nie in staffeln/spiele)
+TEST_MENU_MAX_AGE = 28 * 86400    # Listen je Kreis/Bezirk/Land ändern sich in der Saison kaum
+TEST_LEER_MAX_AGE = 3 * 86400     # zuletzt leere Liste: nur alle 3 Tage, sonst bei jedem Lauf
+TEST_FENSTER = 28                 # Tage: so weit reicht die Druckansicht der Testspiel-Listen sicher (fussball.de: 30)
 MENU_MAX_AGE = 7 * 86400
 SOON = 42       # Tage: nächstes Spiel binnen 6 Wochen -> bei jedem Lauf
 LATER_MAX_AGE = 14 * 86400
@@ -151,6 +155,15 @@ CREATE TABLE IF NOT EXISTS spielstaetten (
   schluessel TEXT PRIMARY KEY, rohtext TEXT, name TEXT, strasse TEXT, plz TEXT, ort TEXT, belag TEXT,
   lat REAL, lon REAL, koord_herkunft TEXT, europlan_id INTEGER, zuordnung_herkunft TEXT, erstmals INTEGER);
 CREATE TABLE IF NOT EXISTS team_heimplatz (team_id TEXT PRIMARY KEY, team TEXT, spielstaette TEXT, datum TEXT);
+CREATE TABLE IF NOT EXISTS testspiel_listen (
+  staffel_id TEXT PRIMARY KEY, name TEXT, mandant TEXT, art TEXT, spielklasse TEXT, gebiet TEXT, saison TEXT,
+  im_menue INTEGER DEFAULT 1, menue_gesehen INTEGER, zuletzt_geholt INTEGER, spiele INTEGER);
+CREATE TABLE IF NOT EXISTS testspiele (
+  spiel_id TEXT PRIMARY KEY, liste_id TEXT, mandant TEXT, art TEXT, spielklasse TEXT, gebiet TEXT, datum TEXT, zeit TEXT,
+  heim_id TEXT, heim TEXT, heim_verein TEXT, gast_id TEXT, gast TEXT, gast_verein TEXT, status TEXT,
+  spielstaette TEXT, platzart TEXT, verlegt_vom TEXT, quelle TEXT, gesehen INTEGER);
+CREATE INDEX IF NOT EXISTS testspiele_heim ON testspiele(heim_verein);
+CREATE INDEX IF NOT EXISTS testspiele_gast ON testspiele(gast_verein);
 CREATE TABLE IF NOT EXISTS fonts (key TEXT PRIMARY KEY, tabelle TEXT, geholt INTEGER);
 CREATE TABLE IF NOT EXISTS mannschaftsarten (mandant TEXT, art_id TEXT, name TEXT, gesehen INTEGER, PRIMARY KEY (mandant, art_id));
 CREATE TABLE IF NOT EXISTS vereine (verein_id TEXT PRIMARY KEY, name TEXT, zuletzt_geholt INTEGER, spiele INTEGER);
@@ -224,6 +237,20 @@ def decode_cell(fonts, cell):
     """Alle verschleierten Spans einer Zelle entschlüsseln (nur Datums-/Zeit-Zellen werden hier übergeben)."""
     return text(SPAN.sub(lambda m: fonts.decode(m.group(2), H.unescape(m.group(4))), cell))
 
+def status_aus(info):
+    il = info.lower()
+    if 'nichtantritt' in il: return 'nichtantritt'
+    if 'abgesetzt' in il or 'absetzung' in il: return 'abgesetzt'
+    if 'ausfall' in il or 'ausgefallen' in il or 'abgesagt' in il: return 'ausgefallen'
+    if 'annulliert' in il: return 'annulliert'
+    return 'info' if info else 'normal'
+
+def team_aus(cell):
+    """Vereinszelle -> (Team-ID, Name, Vereins-ID)"""
+    tid = TEAM_ID.search(cell); lid = LOGO_ID.search(cell)
+    nm = re.search(r'<div class="club-name">(.*?)</div>', cell, re.S)
+    return (tid.group(1) if tid else None), text(nm.group(1) if nm else cell), (lid.group(1) if lid else None)
+
 def parse_fixturelist(page, fonts):
     """-> (spiele, probleme). Lädt nur Fonts der Keys aus Tagesüberschriften und Datums-/Zeitspalten."""
     spiele, probleme = [], []
@@ -256,23 +283,13 @@ def parse_fixturelist(page, fonts):
         sid = SPIEL_ID.search(row)
         if len(teams) < 2 or not sid:
             continue  # spielfrei o. Ä.
-        def team(cell):
-            tid = TEAM_ID.search(cell); lid = LOGO_ID.search(cell)
-            nm = re.search(r'<div class="club-name">(.*?)</div>', cell, re.S)
-            return (tid.group(1) if tid else None), text(nm.group(1) if nm else cell), (lid.group(1) if lid else None)
-        hid, hn, hv = team(teams[0]); gid, gn, gv = team(teams[1])
+        hid, hn, hv = team_aus(teams[0]); gid, gn, gv = team_aus(teams[1])
         sc = re.search(r'<td class="column-score">(.*?)</td>', row, re.S)
         info = ''
         if sc:
             it = re.search(r'class="info-text">(.*?)</span>', sc.group(1), re.S)
             info = text(it.group(1)) if it else ''
-        status = 'normal'
-        il = info.lower()
-        if 'nichtantritt' in il: status = 'nichtantritt'
-        elif 'abgesetzt' in il or 'absetzung' in il: status = 'abgesetzt'
-        elif 'ausfall' in il or 'ausgefallen' in il or 'abgesagt' in il: status = 'ausgefallen'
-        elif 'annulliert' in il: status = 'annulliert'
-        elif info: status = 'info'
+        status = status_aus(info)
         if re.search(r'\bzg\.?$', hn) or re.search(r'\bzg\.?$', gn):
             status = 'zurueckgezogen' if status == 'normal' else status
         if not hid or not gid:
@@ -472,23 +489,9 @@ def store_venue(c, spid, parts, platzart, quelle, verlegt=None):
     """Spielstätte (Name, Straße, PLZ Ort) für ein bekanntes Spiel speichern. -> 1, wenn das Spiel bekannt ist."""
     if not c.execute('SELECT 1 FROM spiele WHERE spiel_id=?', (spid,)).fetchone():
         return 0
-    parts = [p for p in parts if p]
-    if not parts:
+    key = venue_speichern(c, parts, platzart)
+    if not key:
         return 0
-    if len(parts) >= 3:
-        name, strasse, plzort = ', '.join(parts[:-2]), parts[-2], parts[-1]
-    else:
-        name, strasse, plzort = parts[0], None, parts[-1] if len(parts) == 2 else None
-    raw = ' | '.join(x for x in (name, strasse, plzort) if x)
-    key = venue_key(raw)
-    m = re.match(r'(\d{5})\s+(.*)', plzort or '')
-    plz, ort = m.groups() if m else (None, None)
-    b = belag_aus(platzart, raw)
-    c.execute('''INSERT INTO spielstaetten (schluessel, rohtext, name, strasse, plz, ort, belag, platzart, erstmals)
-                 VALUES (?,?,?,?,?,?,?,?,?) ON CONFLICT(schluessel) DO UPDATE SET
-                   platzart=COALESCE(excluded.platzart, spielstaetten.platzart),
-                   belag=CASE WHEN excluded.platzart IS NOT NULL THEN excluded.belag ELSE spielstaetten.belag END''',
-              (key, raw, name, strasse, plz, ort, b, platzart, int(time.time())))
     if quelle == 'druck':
         # Messung: Was wusste der Vereinsspielplan vorher? Je Spiel nur die erste Druckansicht (nur Schlüssel, keine Personen)
         vor = c.execute('SELECT spielstaette, spielstaette_quelle FROM spiele WHERE spiel_id=?', (spid,)).fetchone()
@@ -508,6 +511,27 @@ def store_venue(c, spid, parts, platzart, quelle, verlegt=None):
                      WHERE excluded.datum >= team_heimplatz.datum OR team_heimplatz.datum IS NULL''',
                   (row[0], row[1], key, row[2]))
     return 1
+
+def venue_speichern(c, parts, platzart):
+    """Spielstätte in die Tabelle spielstaetten aufnehmen -> Schlüssel oder None."""
+    parts = [p for p in parts if p]
+    if not parts:
+        return None
+    if len(parts) >= 3:
+        name, strasse, plzort = ', '.join(parts[:-2]), parts[-2], parts[-1]
+    else:
+        name, strasse, plzort = parts[0], None, parts[-1] if len(parts) == 2 else None
+    raw = ' | '.join(x for x in (name, strasse, plzort) if x)
+    key = venue_key(raw)
+    m = re.match(r'(\d{5})\s+(.*)', plzort or '')
+    plz, ort = m.groups() if m else (None, None)
+    b = belag_aus(platzart, raw)
+    c.execute('''INSERT INTO spielstaetten (schluessel, rohtext, name, strasse, plz, ort, belag, platzart, erstmals)
+                 VALUES (?,?,?,?,?,?,?,?,?) ON CONFLICT(schluessel) DO UPDATE SET
+                   platzart=COALESCE(excluded.platzart, spielstaetten.platzart),
+                   belag=CASE WHEN excluded.platzart IS NOT NULL THEN excluded.belag ELSE spielstaetten.belag END''',
+              (key, raw, name, strasse, plz, ort, b, platzart, int(time.time())))
+    return key
 
 PLATZART_BELAG = {'kunstrasenplatz': 'kunstrasen', 'kunstrasen': 'kunstrasen', 'rasenplatz': 'rasen', 'rasen': 'rasen',
                   'naturrasen': 'rasen', 'hybridrasen': 'rasen'}
@@ -597,21 +621,35 @@ def vereine(c, f, mandanten, run, saisonende, saison_anteil=0):
              n_luecke, sum(1 for _, b in todo.values() if b == saisonende),
              sum(1 for r in rows if ist_faellig(r)), len(rows))
     n = 0
+    # Testspiele stehen in denselben Vereinsspielplänen (kein zusätzlicher Abruf); Verband nur für Spiele ohne Ort nötig
+    verband = dict(c.execute('''SELECT p.heim_verein, MAX(s.mandant) FROM spiele p JOIN staffeln s USING(staffel_id)
+                                WHERE s.im_menue=1 AND s.mandant!='89' AND p.heim_verein IS NOT NULL GROUP BY 1''')) if todo else {}
+    n_test = 0
     for k, (vid, (nm, bis_v)) in enumerate(todo.items(), 1):
-        gef = 0
+        gef = 0; tests = set(); ganz = False
         for offset in range(0, VEREIN_MAX_ZEILEN, 100):
             r = f.get(f'/ajax.club.matchplan/-/id/{vid}/mime-type/HTML/mode/PAGE/show-filter/false/max/100/'
                       f'datum-von/{today.isoformat()}/datum-bis/{bis_v}/match-type/-1/show-venues/checked/offset/{offset}')
             if r is None:
                 break
             items, n_comp = parse_club(r.text)
+            for s, parts, platzart in parse_club_tests(r.text):
+                tests.add(s['spiel_id'])
+                test_speichern(c, s, int(time.time()), mandant=verband.get(s['heim_verein']), platzart=platzart, quelle='verein',
+                               spielstaette=venue_speichern(c, parts, platzart) if parts else None)
             del r
             for spid, parts, platzart, datum, zeit in items:
                 store_zeit(c, spid, datum, zeit)
                 if parts:
                     gef += store_venue(c, spid, parts, platzart, 'verein')
             if n_comp < 100:
+                ganz = True
                 break
+        n_test += len(tests)
+        if ganz:   # vollständig geholt: Testspiele dieses Vereins, die nicht mehr darin stehen, sind weg
+            weg = [x[0] for x in c.execute('SELECT spiel_id FROM testspiele WHERE (heim_verein=? OR gast_verein=?) AND datum BETWEEN ? AND ?',
+                                           (vid, vid, today.isoformat(), bis_v)) if x[0] not in tests]
+            c.executemany("UPDATE testspiele SET status='verschwunden' WHERE spiel_id=?", [(x,) for x in weg])
         now = int(time.time())
         c.execute('''INSERT INTO vereine (verein_id, name, zuletzt_geholt, spiele, saison_geholt) VALUES (?,?,?,?,?)
                      ON CONFLICT(verein_id) DO UPDATE SET name=excluded.name, zuletzt_geholt=excluded.zuletzt_geholt,
@@ -620,7 +658,123 @@ def vereine(c, f, mandanten, run, saisonende, saison_anteil=0):
         c.commit(); n += gef
         if k % 25 == 0 or k == len(todo):
             log.info('  %d/%d Vereine (%d Spiele mit Spielstätte, %d Abrufe)', k, len(todo), n, f.n)
-    c.execute('UPDATE laeufe SET notiz=? WHERE id=?', (f'verein: {len(todo)} Vereine, {n} Spiele', run))
+    c.execute('UPDATE laeufe SET notiz=? WHERE id=?', (f'verein: {len(todo)} Vereine, {n} Spiele, {n_test} Testspiele', run))
+
+# ---------------------------------------------------------------- Testspiele (Wettbewerbstyp „Freundschaftsspiele“)
+RE_CLUB_TEST = re.compile(r'\|\s*(Herren|Frauen)\s*\|\s*(\w*freundschaftsspiele)\b', re.I)  # „… Uhr | Herren | Kreisfreundschaftsspiele“
+
+def test_speichern(c, s, now, **kw):
+    """Testspiel anlegen oder auffrischen; die zuletzt geholte Angabe gewinnt, fehlende Angaben löschen nichts.
+    Status „info“ (Hinweistext ohne Absage, z. B. alter Termin) ändert nichts."""
+    d = {'liste_id': None, 'mandant': None, 'art': None, 'spielklasse': None, 'gebiet': None, 'spielstaette': None,
+         'platzart': None, 'verlegt_vom': None, **s, **kw, 'gesehen': now}
+    if d['status'] == 'info':
+        return
+    if not d['datum']:   # abgesagt ohne Datum: nur den Status eines bekannten Spiels ändern
+        c.execute('UPDATE testspiele SET status=?, gesehen=? WHERE spiel_id=?', (d['status'], now, d['spiel_id'])); return
+    if not d['heim_id'] or not d['gast_id']:   # spielfrei, noch kein Gegner
+        if not d['heim'] or not d['gast'] or d['status'] == 'spielfrei' or 'spielfrei' in (d['heim'] + d['gast']).lower():
+            return
+    sp = ('spiel_id', 'liste_id', 'mandant', 'art', 'spielklasse', 'gebiet', 'datum', 'zeit', 'heim_id', 'heim', 'heim_verein',
+          'gast_id', 'gast', 'gast_verein', 'status', 'spielstaette', 'platzart', 'verlegt_vom', 'quelle', 'gesehen')
+    c.execute(f"INSERT INTO testspiele ({','.join(sp)}) VALUES ({','.join(':' + x for x in sp)}) ON CONFLICT(spiel_id) DO UPDATE SET "
+              + ', '.join(f'{x}=COALESCE(excluded.{x}, testspiele.{x})' for x in sp[1:]), {x: d[x] for x in sp})
+
+def parse_club_tests(page):
+    """Testspiele (Herren/Frauen) im Vereinsspielplan -> [(Spiel, Teile der Spielstätte, platzart)]. Ü-Teams und Jugend haben
+    eine andere Mannschaftsart und fallen heraus."""
+    orte = {i[0]: (i[1], i[2]) for i in parse_club(page)[0]}
+    out, kopf = [], ''
+    for attrs, row in re.findall(r'<tr([^>]*)>(.*?)</tr>', page, re.S):
+        if 'row-headline' in attrs:
+            kopf = text(row); continue
+        if 'column-club' not in row:
+            continue
+        k, kopf_alt = RE_CLUB_TEST.search(kopf), kopf
+        kopf = ''
+        teams, sid = TEAM.findall(row), SPIEL_ID.search(row)
+        if not k or not sid or len(teams) < 2:
+            continue
+        it = re.search(r'class="info-text"[^>]*>(.*?)</span>', row, re.S)
+        m = RE_CLUB_HEAD.search(kopf_alt)
+        hid, hn, hv = team_aus(teams[0]); gid, gn, gv = team_aus(teams[1])
+        parts, platzart = orte.get(sid[1], (None, None))
+        out.append(({'spiel_id': sid[1], 'datum': f'{m[3]}-{m[2]}-{m[1]}' if m and not it else None, 'zeit': m[4] if m and not it else None,
+                     'heim_id': hid, 'heim': hn, 'heim_verein': hv, 'gast_id': gid, 'gast': gn, 'gast_verein': gv,
+                     'status': status_aus(text(it[1])) if it else 'normal', 'art': k[1].capitalize(), 'spielklasse': k[2]},
+                    parts, platzart))
+    return out
+
+def test_menu(c, f, mandanten, saison):
+    faellig = [md for md in mandanten if time.time() - float(meta(c, 'testmenu_' + md) or 0) >= TEST_MENU_MAX_AGE]
+    for md in faellig:
+        r = f.get(f'/wam_kinds_{md}_{saison}_{COMPTYPE_TEST}.json')
+        kinds = r.json() if r is not None else None
+        if not isinstance(kinds, dict):
+            log.warning('Testspiele: kein Menü für Verband %s', md); continue
+        now, fehler, n = int(time.time()), 0, 0
+        for aid, an in kinds.get('Mannschaftsart', {}).items():
+            if an not in ARTEN:
+                continue
+            aid = aid.lstrip('_')
+            for skid, skn in (kinds.get('Spielklasse', {}).get(aid) or {}).items():
+                skid = skid.lstrip('_')
+                for gid, gn in ((kinds.get('Gebiet', {}).get(aid) or {}).get(skid) or {}).items():
+                    r = f.get(f"/wam_competitions_{md}_{saison}_{COMPTYPE_TEST}_{aid}_{skid}_{gid.lstrip('_')}.json")
+                    if r is None:
+                        fehler += 1; continue
+                    for url, name in walk_competitions(r.json()):
+                        m = re.search(r'/staffel/([A-Z0-9-]+)', url)
+                        if m:
+                            n += 1
+                            c.execute("""INSERT INTO testspiel_listen (staffel_id, name, mandant, art, spielklasse, gebiet, saison, menue_gesehen)
+                                         VALUES (?,?,?,?,?,?,?,?) ON CONFLICT(staffel_id) DO UPDATE SET name=excluded.name, im_menue=1,
+                                         mandant=excluded.mandant, art=excluded.art, spielklasse=excluded.spielklasse, gebiet=excluded.gebiet,
+                                         saison=excluded.saison, menue_gesehen=excluded.menue_gesehen""",
+                                      (m[1], ohne_personen_klammer(name), md, an, skn, gn, saison, now))
+        if not fehler:   # nur bei vollständigem Menü alte Listen abschalten und als aktuell merken
+            c.execute('UPDATE testspiel_listen SET im_menue=0 WHERE mandant=? AND menue_gesehen<?', (md, now))
+            meta(c, 'testmenu_' + md, now)
+        c.commit()
+        log.info('Testspiele: Menü %s, %d Listen%s', md, n, f' ({fehler} Fehler)' if fehler else '')
+
+def testspiele(c, f, fonts, mandanten, saison):
+    """Testspiel-Listen je Kreis/Bezirk/Land. Die Druckansicht zeigt alle Spiele der nächsten 30 Tage samt Spielstätte (der
+    normale Spielplan nur 30 Spiele). Spätere Testspiele kommen aus den Vereinsspielplänen (vereine())."""
+    test_menu(c, f, mandanten, saison)
+    today = date.today()
+    q = ','.join('?' * len(mandanten))
+    rows = c.execute(f"""SELECT staffel_id, name, mandant, art, spielklasse, gebiet, zuletzt_geholt, spiele FROM testspiel_listen
+                         WHERE im_menue=1 AND saison=? AND mandant IN ({q}) ORDER BY mandant, name""", (saison, *mandanten)).fetchall()
+    todo = [r for r in rows if not r[6] or r[7] or time.time() - r[6] >= TEST_LEER_MAX_AGE - 3600]
+    log.info('Testspiele: %d von %d Listen fällig', len(todo), len(rows))
+    n = 0
+    for k, (sid, name, md, art, skn, gebiet, _, _) in enumerate(todo, 1):
+        r = f.get(f'/spieltagsuebersicht.druck/-/max/999/mode/PRINT/staffel/{sid}')
+        if r is None:
+            continue
+        try:
+            sp, probleme = parse_fixturelist(r.text, fonts)
+        except ValueError as e:
+            sp, probleme = [], [str(e)]
+        orte = parse_druck(r.text)
+        del r  # Rohseite (mit Schiedsrichtern) sofort verwerfen
+        if probleme:
+            log.error('Testspiele %s (%s): Selbsttest fehlgeschlagen, alter Stand bleibt: %s', sid, name, '; '.join(probleme[:3])); continue
+        now = int(time.time())
+        for s in sp:
+            v, verlegt = orte.get(s['spiel_id'], (None, None))
+            key = venue_speichern(c, [p.strip() for p in v.split('|')], None) if v else None
+            test_speichern(c, s, now, liste_id=sid, mandant=md, art=art, spielklasse=skn, gebiet=gebiet, spielstaette=key,
+                           verlegt_vom=verlegt, quelle='liste')
+        ids = {s['spiel_id'] for s in sp}
+        weg = [x[0] for x in c.execute('SELECT spiel_id FROM testspiele WHERE liste_id=? AND datum BETWEEN ? AND ?',
+                                       (sid, today.isoformat(), (today + timedelta(days=TEST_FENSTER)).isoformat())) if x[0] not in ids]
+        c.executemany("UPDATE testspiele SET status='verschwunden' WHERE spiel_id=?", [(x,) for x in weg])
+        c.execute('UPDATE testspiel_listen SET zuletzt_geholt=?, spiele=? WHERE staffel_id=?', (now, len(sp), sid))
+        c.commit(); n += len(sp)
+        if k % 50 == 0 or k == len(todo):
+            log.info('  %d/%d Testspiel-Listen (%d Spiele, %d Abrufe)', k, len(todo), n, f.n)
 
 def schaetzen(c):
     """Spiele ohne Spielstätte aus der Druckansicht: letzter bekannter Platz der Heimmannschaft (geschätzt)."""
@@ -636,6 +790,8 @@ def main():
     ap.add_argument('--menu-erzwingen', action='store_true')
     ap.add_argument('--limit', type=int, default=0, help='höchstens N Spielpläne (Test)')
     ap.add_argument('--nur-vereine', action='store_true', help='nur Vereinsspielpläne und Schätzung (ohne Menü, Spielpläne, Druckansicht)')
+    ap.add_argument('--testspiele', action='store_true', help='zusätzlich die Testspiel-Listen holen (täglicher Lauf)')
+    ap.add_argument('--nur-testspiele', action='store_true', help='nur die Testspiel-Listen')
     ap.add_argument('--warten', type=float, default=0, help='Minuten auf die fussball.de-Sperre warten')
     ap.add_argument('--ende', help='Zeitgrenze HH:MM (danach Stand sichern, Code 3)')
     ap.add_argument('--nachgeben', action='store_true', help='Vorrang des täglichen Laufs beachten (Erstbefüllung): Stand sichern, Code 4')
@@ -667,12 +823,18 @@ def main():
         base = base.json()
         saison = base['currentSaison']
         mandanten = [k.lstrip('_') for k in base['Mandanten']] if a.mandanten == 'alle' else a.mandanten.split(',')
-        if not a.nur_vereine:
+        if not a.nur_vereine and not a.nur_testspiele:
             menu(c, f, mandanten, saison, a.menu_erzwingen)
             spielplaene(c, f, fonts, mandanten, saison, run, a.limit)
             druck(c, f, mandanten, run, a.druck_voll)
-        vereine(c, f, mandanten, run, f'20{saison[2:]}-06-30', a.saison_anteil)
-        schaetzen(c)
+        if not a.nur_testspiele:
+            vereine(c, f, mandanten, run, f'20{saison[2:]}-06-30', a.saison_anteil)
+            schaetzen(c)
+        if a.testspiele or a.nur_testspiele:
+            try:
+                testspiele(c, f, fonts, mandanten, saison)
+            except Abbruch as e:   # Ligaspiele sind schon gesichert und sollen trotzdem veröffentlicht werden
+                c.commit(); log.error('Testspiele abgebrochen: %s – Ligaspiele bleiben gültig', e)
         # Font-Keys wechseln mit jeder Seite: alte Tabellen nicht ewig aufheben
         c.execute('DELETE FROM fonts WHERE geholt < ?', (int(time.time()) - 3 * 86400,)); c.commit()
     except Gesperrt as e:
